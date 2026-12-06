@@ -1,0 +1,134 @@
+---
+export const prerender = true;
+import Layout from "../../layouts/Layout.astro";
+
+const updated = "July 6, 2026";
+
+const steps = [
+  "Type your menu into one page — items, prices, and a note for anything that changes daily.",
+  "Generate the QR code for that page and download the print-ready sign.",
+  "Laminate it and stand it on your counter, or tape it to the truck window.",
+  "At 7am before market, open your phone: cross off what sold out, bump a price, add today's special. Save.",
+  "Every scan of the same printed code now shows the updated menu. Nothing to reprint.",
+];
+
+const faq = [
+  {
+    q: "How do I make a QR code menu for a food stand or food truck?",
+    a: "Put your menu on one page, generate a QR code that points to it, and print the code as a counter sign. Use a dynamic code so you can edit the menu from your phone — mark items sold out or change prices — without reprinting. StallCode does this for $4.99/month.",
+  },
+  {
+    q: "Can I change my QR menu without reprinting the code?",
+    a: "Yes, if the code is dynamic. The printed code points to a page you control, so editing the menu updates what every scan shows while the printed code stays exactly the same. A static QR of a PDF menu can't be changed without making and printing a new code.",
+  },
+  {
+    q: "Does a QR menu charge per order or lock me into a POS?",
+    a: "It depends on the tool. Many QR-menu and online-ordering platforms tie you to their point-of-sale and take a percentage of each order. StallCode doesn't process orders, so there's no POS lock-in and no per-order fee — it's a flat $4.99/month for the menu page and its QR. Keep taking payment however you already do.",
+  },
+  {
+    q: "What if the market has no wifi?",
+    a: "Your customers scan on their own phones, which use their own cellular data, so a scan works even when your booth has no wifi. You only need a signal on your phone when you want to edit the menu — and you can do that from home before you leave.",
+  },
+];
+
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
+const howToLd = {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  name: "How to make a QR code menu for a food stand",
+  totalTime: "PT5M",
+  step: steps.map((text, i) => ({
+    "@type": "HowToStep",
+    position: i + 1,
+    text,
+  })),
+};
+---
+
+<Layout
+  title="QR Code Menu for a Food Stand or Food Truck | StallCode"
+  description="Your menu changes weekly; your printed QR shouldn't. Make a scannable menu you edit from your phone — $4.99/mo, no POS lock-in, no per-order fees."
+>
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
+  <script type="application/ld+json" set:html={JSON.stringify(howToLd)} />
+
+  <article class="guide">
+    <h1>QR code menu for a food stand: change it without reprinting</h1>
+    <p class="guide-meta">Last updated: {updated} · A StallCode guide</p>
+
+    <p class="lead">
+      A QR code menu for a food stand should point to a page you edit from your phone — so when today's soup
+      sells out or a price changes, you update the menu in seconds and the printed code on your counter stays
+      exactly the same.
+    </p>
+
+    <p>
+      Food-stand menus change constantly: a special, a sold-out item, a price bump when your supplier's cost
+      jumps. A printed paper menu can't keep up, and a QR code of a fixed PDF is just as stuck. Here's the
+      version that keeps up with you.
+    </p>
+
+    <h2>Why not just turn your menu PDF into a QR code?</h2>
+    <p>
+      You can — but it's a static code, and the PDF is frozen the moment you print it. Sell out of the pulled
+      pork at noon and the menu still lists it; raise a price and every scan shows the old one. Your only fix is
+      to make a new PDF, generate a new code, and reprint the counter sign. That's the trap a dynamic menu
+      avoids.
+    </p>
+
+    <h2>How a dynamic QR menu works</h2>
+    <p>
+      The printed code points to a short link you own, which leads to your menu page. Because the code only
+      holds that link, you can edit the menu behind it as often as you like and the printed code never changes.
+      One laminated sign, an unlimited number of menu updates.
+    </p>
+
+    <h2>Setting one up before market opens</h2>
+    <ol>
+      {steps.map((s) => <li>{s}</li>)}
+    </ol>
+
+    <h2>What it costs — no POS lock-in</h2>
+    <p>
+      A lot of QR-menu tools are really ordering platforms: they tie you to their point-of-sale and take a cut
+      of every order. If you just want a menu people can read — and you already take payment your own way —
+      that's overkill. StallCode is a flat <strong>$4.99/month</strong> (or $50/year) for the menu page and its
+      QR, with no per-order fee and no POS to adopt. Keep using cash, your card reader, or Venmo exactly as you
+      do now.
+    </p>
+
+    <div class="cta-box glass-panel">
+      <h3>A menu that keeps up with your day</h3>
+      <p>Print one QR for your counter, then edit the menu from your phone whenever something sells out or the price moves. $4.99/month, no per-order fees.</p>
+      <a href="/new" class="btn btn-primary">Build my menu page →</a>
+    </div>
+
+    <section class="guide-faq">
+      <h2>Common questions</h2>
+      {faq.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </section>
+
+    <nav class="related-guides">
+      <h2>Related guides</h2>
+      <ul>
+        <li><a href="/guides/update-qr-code-without-reprinting">How to update a QR code without reprinting</a></li>
+        <li><a href="/guides/qr-code-for-craft-fair-booth">QR code for a craft-fair booth: what to link</a></li>
+        <li><a href="/guides/cheap-dynamic-qr-code-no-subscription">Cheap dynamic QR code without a subscription</a></li>
+      </ul>
+    </nav>
+  </article>
+</Layout>

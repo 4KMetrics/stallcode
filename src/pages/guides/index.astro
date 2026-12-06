@@ -1,0 +1,95 @@
+---
+export const prerender = true;
+import Layout from "../../layouts/Layout.astro";
+
+const guides = [
+  {
+    href: "/guides/qr-code-for-craft-fair-booth",
+    title: "QR code for a craft-fair booth",
+    blurb: "What to put behind the code, print specs that scan, and a 5-minute setup.",
+  },
+  {
+    href: "/guides/update-qr-code-without-reprinting",
+    title: "How to update a QR code without reprinting",
+    blurb: "Why you need a dynamic code, how it works, and the honest cost.",
+  },
+  {
+    href: "/guides/free-qr-code-that-doesnt-expire",
+    title: "Free QR code that doesn't expire",
+    blurb: "Why 'free' codes stop working, and how to get one that genuinely lasts.",
+  },
+  {
+    href: "/guides/cheap-dynamic-qr-code-no-subscription",
+    title: "Cheap dynamic QR code, no subscription",
+    blurb: "An honest price comparison vs Bitly, Uniqode and Linktree.",
+  },
+  {
+    href: "/guides/linktree-alternative-for-market-vendors",
+    title: "Linktree alternative for market vendors",
+    blurb: "Built for tables, not Instagram bios — printable sign, no branding.",
+  },
+  {
+    href: "/guides/qr-code-menu-for-food-stand",
+    title: "QR code menu for a food stand",
+    blurb: "A scannable menu you edit from your phone, with no POS lock-in.",
+  },
+  {
+    href: "/guides/questions-vendors-ask",
+    title: "Questions vendors ask",
+    blurb: "Printing, logging in at the stall, canceling, and what happens if you stop paying.",
+  },
+];
+---
+
+<Layout
+  title="Guides for Market & Craft-Fair Vendors | StallCode"
+  description="Practical, honest guides on QR codes, signage, and getting customers at markets and craft fairs — from the makers of StallCode."
+>
+  <article class="guide">
+    <h1>Guides for market &amp; craft-fair vendors</h1>
+    <p class="guide-meta">Straight answers, honest pricing, no fluff.</p>
+
+    <p class="lead">
+      StallCode gives market-stall vendors one printable QR code that links to a page they update from their
+      phone — $4.99/month, or $2.99 once for a static code that never expires. These guides cover the questions
+      vendors actually ask before setting one up.
+    </p>
+
+    <div class="guide-list">
+      {guides.map((g) => (
+        <a class="guide-card glass-panel" href={g.href}>
+          <h2>{g.title}</h2>
+          <p>{g.blurb}</p>
+        </a>
+      ))}
+    </div>
+  </article>
+</Layout>
+
+<style>
+  .guide-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+    margin-top: 28px;
+  }
+  .guide-card {
+    display: block;
+    padding: 22px;
+    transition: all 0.2s ease;
+  }
+  .guide-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+  }
+  .guide-card h2 {
+    font-size: 17px;
+    margin: 0 0 8px;
+    color: var(--text-main);
+  }
+  .guide-card p {
+    font-size: 14px;
+    color: var(--text-muted);
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,80 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+# Superseded runs are wasted minutes — cancel them (safe for checks, unlike cron).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Types (astro check)
+        run: npx astro check
+      - name: Tests (vitest, real D1/KV via workers pool)
+        run: npx vitest run
+      - name: Build
+        run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright browsers (chromium + webkit)
+        # webkit = Safari's engine: a client-JS regression that only bit Safari
+        # (the founder's dead-QR/dead-handlers) shipped clean under Chromium-only.
+        run: npx playwright install --with-deps chromium webkit
+      - name: Build worker
+        run: npm run build
+      - name: Apply local D1 migrations (repo-root .wrangler/state)
+        run: npm run migrate:local
+      # Smoke paths (/new, /example, /) read no secrets, but any per-request
+      # secret read must not crash the Worker. wrangler resolves .dev.vars
+      # relative to its config file (dist/server/), so write dummies there.
+      - name: Dummy local secrets for wrangler dev
+        run: |
+          cat > dist/server/.dev.vars <<'EOF'
+          SESSION_HMAC_SECRET=ci-dummy-not-a-real-secret
+          STRIPE_SECRET_KEY=sk_test_dummy
+          STRIPE_WEBHOOK_SECRET=whsec_dummy
+          RESEND_API_KEY=re_dummy
+          OTP_ENC_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          CRON_SECRET=dummy
+          ADMIN_SECRET=dummy
+          EOF
+      - name: Playwright smoke suite (boots wrangler dev via webServer)
+        run: npx playwright test
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # gitleaks scans full history
+      - name: gitleaks (CLI, not the license-gated action)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks detect --source . --no-banner --redact

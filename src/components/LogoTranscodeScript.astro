@@ -1,0 +1,48 @@
+---
+// Shared classic-inline client helpers for /oneshot, /new, and /app.
+// Consuming scripts use define:vars, so they cannot import ES modules.
+---
+<script is:inline>
+  const MAX_LOGO_DIM = 1024;
+
+  function replaceHeroBlob(image, blob) {
+    const previous = image.dataset.blobUrl;
+    const next = URL.createObjectURL(blob);
+    image.src = next;
+    image.dataset.blobUrl = next;
+    if (previous) URL.revokeObjectURL(previous);
+  }
+
+  function clearHeroBlob(image) {
+    const previous = image.dataset.blobUrl;
+    if (previous) URL.revokeObjectURL(previous);
+    delete image.dataset.blobUrl;
+    image.removeAttribute("src");
+  }
+
+  function transcodeToPng(file, maxDim) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (!w || !h) { URL.revokeObjectURL(url); reject(new Error("bad image")); return; }
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = cw; canvas.height = ch;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, cw, ch);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("transcode failed"))), "image/png");
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("couldn't load that image")); };
+      img.src = url;
+    });
+  }
+
+  window.MAX_LOGO_DIM = MAX_LOGO_DIM;
+  window.replaceHeroBlob = replaceHeroBlob;
+  window.clearHeroBlob = clearHeroBlob;
+  window.transcodeToPng = transcodeToPng;
+</script>

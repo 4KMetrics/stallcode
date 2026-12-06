@@ -1,0 +1,139 @@
+---
+export const prerender = true;
+import Layout from "../../layouts/Layout.astro";
+
+const updated = "July 6, 2026";
+
+const steps = [
+  "List everything a shopper might want: your payment handles (Venmo, Cash App, PayPal), your Instagram, an email signup, your Etsy or online shop, and where you'll be next.",
+  "Put all of it on one page and generate a single QR code that points to that page.",
+  "Download the print-ready sign PDF, add a clear call to action, and laminate it.",
+  "Stand it on your table where people can reach it. Test-scan from about three feet away.",
+  "When anything changes — a new handle, a sold-out item, next week's market — edit the page from your phone. The printed code stays the same.",
+];
+
+const faq = [
+  {
+    q: "What should a QR code at a craft-fair booth link to?",
+    a: "Link it to one page that holds everything: your payment handles, your Instagram, an email signup, your online shop, and where you'll be next. A single scan then replaces four or five separate codes, and you can change any of it later without reprinting the sign.",
+  },
+  {
+    q: "Is a call to action better than just a bare QR code?",
+    a: "Yes. A bare code gives shoppers no reason to scan. A short line like 'Scan for our story, socials & weekend pickup' consistently gets more scans than a code alone. Tell people what they'll get.",
+  },
+  {
+    q: "How big should the QR code on my booth sign be?",
+    a: "Print the code at least 4 x 4 cm (about 1.6 inches) for scanning from close up, and larger — 8 cm or more — if people scan from across a table. Keep a clear white margin (the 'quiet zone') around it, use strong dark-on-light contrast, and test-scan before the fair.",
+  },
+  {
+    q: "Do I need a new sign every time my links change?",
+    a: "Not if the code is dynamic. With StallCode the printed code points to a page you edit from your phone, so a new Venmo handle, a new social account, or next week's schedule is a quick edit — no reprint, no re-laminate.",
+  },
+];
+
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
+const howToLd = {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  name: "How to make a QR code for a craft-fair booth",
+  totalTime: "PT5M",
+  step: steps.map((text, i) => ({
+    "@type": "HowToStep",
+    position: i + 1,
+    text,
+  })),
+};
+---
+
+<Layout
+  title="QR Code for a Craft-Fair Booth: What to Link & How to Make One | StallCode"
+  description="One QR at your craft-fair booth can hold your payments, Instagram, and email signup — plus a printable sign. What to link, print specs, and how to set it up in minutes."
+>
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
+  <script type="application/ld+json" set:html={JSON.stringify(howToLd)} />
+
+  <article class="guide">
+    <h1>QR code for a craft-fair booth: what to link and how to make one</h1>
+    <p class="guide-meta">Last updated: {updated} · A StallCode guide</p>
+
+    <p class="lead">
+      The best QR code for a craft-fair booth points to one page holding everything a shopper needs — your
+      payment handles, your Instagram, and an email signup — so a single scan replaces five separate codes and
+      you can change any of it without reprinting the sign.
+    </p>
+
+    <p>
+      Plenty of "10 ways to use QR codes at your booth" lists exist, but they stop before the useful part:
+      actually making one. Here's what to put behind the code, the print specs that make it scan reliably, and
+      how to set the whole thing up in about five minutes.
+    </p>
+
+    <h2>What should the QR at your booth actually do?</h2>
+    <p>The strongest booth QR is one code that leads to one page with all of this:</p>
+    <ul>
+      <li><strong>Payments</strong> — Venmo, Cash App, or PayPal buttons so a shopper who's short on cash can still buy.</li>
+      <li><strong>Socials</strong> — Instagram and TikTok, so a browser becomes a follower.</li>
+      <li><strong>Email signup</strong> — the take-home that lets you reach them after the fair (see the guide below).</li>
+      <li><strong>Your shop</strong> — Etsy or your own site, for the person who wants to buy the sold-out item later.</li>
+      <li><strong>Where you'll be next</strong> — your upcoming markets, so today's shopper becomes next month's regular.</li>
+    </ul>
+
+    <h2>Why one QR beats a wall of separate codes</h2>
+    <p>
+      You've seen the acrylic booth signs with five little codes — one for Venmo, one for Instagram, one for
+      the shop. They look organized, but every one of those codes is frozen forever: change your Venmo handle or
+      add TikTok and you're buying a new sign. One code pointing to one editable page fixes that. It's less
+      clutter for the shopper and zero reprints for you.
+    </p>
+
+    <h2>How to make one (about 5 minutes)</h2>
+    <ol>
+      {steps.map((s) => <li>{s}</li>)}
+    </ol>
+
+    <h2>Print specs that actually scan at a booth</h2>
+    <p>A code that won't scan is worse than no code. Practical specs for a table sign:</p>
+    <ul>
+      <li><strong>Size:</strong> at least 4 x 4 cm (~1.6 in) for close scans; 8 cm+ if people scan from across the table.</li>
+      <li><strong>Quiet zone:</strong> keep a clear margin of white around the code — crowding it with text or a border breaks scanning.</li>
+      <li><strong>Contrast:</strong> dark code on a light background. Avoid low-contrast color-on-color or busy photo backgrounds behind the code.</li>
+      <li><strong>Call to action:</strong> add a line above it — "Scan for our story, socials &amp; weekend pickup." A reason to scan beats a bare code every time.</li>
+      <li><strong>Finish:</strong> laminate or use a UV-safe print so a day in the sun and a spill don't kill it. Test-scan from three feet before you leave home.</li>
+    </ul>
+
+    <div class="cta-box glass-panel">
+      <h3>One code, one page, five-minute setup</h3>
+      <p>Put your payments, socials, and email signup behind a single QR — with a print-ready sign you can laminate and a page you edit from your phone. $4.99/month.</p>
+      <a href="/new" class="btn btn-primary">Build my booth page →</a>
+      <p style="margin-top:14px;font-size:13px;">Only need a code for one link? <a href="/oneshot">Get a $2.99 static QR instead →</a></p>
+    </div>
+
+    <section class="guide-faq">
+      <h2>Common questions</h2>
+      {faq.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </section>
+
+    <nav class="related-guides">
+      <h2>Related guides</h2>
+      <ul>
+        <li><a href="/guides/linktree-alternative-for-market-vendors">The Linktree alternative built for market vendors</a></li>
+        <li><a href="/guides/update-qr-code-without-reprinting">How to update a QR code without reprinting</a></li>
+        <li><a href="/guides/qr-code-menu-for-food-stand">QR code menu for a food stand or food truck</a></li>
+      </ul>
+    </nav>
+  </article>
+</Layout>

@@ -1,0 +1,124 @@
+---
+export const prerender = false;
+import Layout from '../../layouts/Layout.astro';
+import { stripeClient } from '../../lib/stripe';
+import { ipLimited } from '../../lib/rate-limit';
+import { lookQueryString } from '../../lib/qr-look';
+import { env } from 'cloudflare:workers';
+
+// The session_id is the bearer credential (no account). Retrieve it server-side to confirm
+// the payment landed before showing downloads — the download endpoint re-checks against the
+// DB row, so this is a display gate, not the security boundary.
+const sessionId = Astro.url.searchParams.get('session_id') ?? '';
+let paid = false;
+let targetUrl = '';
+let purchasedStyle: string | null = null;
+let purchasedDark: string | null = null;
+let purchasedLight: string | null = null;
+let purchasedLogoKey: string | null = null;
+// Same per-IP bound as /checkout/return (shared budget): each lookup is an
+// unauthenticated Stripe API call. Over the cap the page shows its pending state.
+if (sessionId.startsWith('cs_') && !(await ipLimited(env, Astro.request, 'cs_lookup', 30))) {
+  try {
+    const s: any = await stripeClient(env).checkout.sessions.retrieve(sessionId);
+    const settled = s && (s.payment_status === 'paid' || s.payment_status === 'no_payment_required');
+    if (settled && s.metadata?.sku === 'one_shot') {
+      paid = true;
+      targetUrl = s.metadata?.target_url ?? '';
+      purchasedStyle = typeof s.metadata?.style_id === 'string' ? s.metadata.style_id : null;
+      // LOOK PERSISTENCE (Task 3): "My colors" purchases carry dark_hex/light_hex
+      // instead of a style_id — same source (live Stripe metadata, not the DB row) as
+      // purchasedStyle above, for the same reason: this preview must show up even a
+      // beat before the fulfillment webhook (which persists the row) has run.
+      purchasedDark = typeof s.metadata?.dark_hex === 'string' ? s.metadata.dark_hex : null;
+      purchasedLight = typeof s.metadata?.light_hex === 'string' ? s.metadata.light_hex : null;
+      purchasedLogoKey = typeof s.metadata?.logo_key === 'string' ? s.metadata.logo_key : null;
+    }
+  } catch {
+    paid = false; // Stripe hiccup ⇒ fall through to the pending state, never a 500.
+  }
+}
+
+// Inline preview renders from the url (ungated) so it shows even if the fulfillment webhook
+// is a beat behind; the download links are keyed by session_id (gated to the paid row, and
+// purely row-driven — see /api/oneshot/qr's paid path). Train review: a buyer must SEE the
+// look they bought, not plain — logo, custom dark/light pair, or curated style.
+const lookQs = lookQueryString({
+  style: purchasedStyle,
+  dark: purchasedDark,
+  light: purchasedLight,
+  logoKey: purchasedLogoKey,
+});
+const previewSrc = `/api/oneshot/qr?format=png&size=4&url=${encodeURIComponent(targetUrl)}${lookQs}`;
+const sid = encodeURIComponent(sessionId);
+---
+
+<Layout title="Your QR code | StallCode" description="Download your one-shot QR code.">
+  <div class="done fade-in">
+    {paid ? (
+      <>
+        <div class="header">
+          <h1>Your QR is <span class="gradient-text">ready</span>.</h1>
+          <p>It scans straight to <a class="target" href={targetUrl} target="_blank" rel="noopener nofollow">{targetUrl}</a>. We also emailed you copies as a receipt.</p>
+        </div>
+
+        <div class="qr-card glass-panel">
+          <div class="qr-wrapper">
+            <img alt="Your QR code" width="240" height="240" src={previewSrc} />
+          </div>
+          <div class="downloads">
+            <a class="btn btn-primary" href={`/api/oneshot/qr?session_id=${sid}&format=png&size=4`}>Download PNG</a>
+            <a class="btn btn-secondary" href={`/api/oneshot/qr?session_id=${sid}&format=svg`}>SVG</a>
+            <a class="btn btn-secondary" href={`/api/oneshot/qr?session_id=${sid}&format=pdf&size=4&label=framed`}>Print-ready PDF</a>
+          </div>
+          <p class="tip">Tip: test your QR from a few feet away before printing.</p>
+        </div>
+
+        <div class="upsell glass-panel">
+          <p><strong>This code is static</strong> — it points at that link forever and can't be changed later.</p>
+          <p>Want to update where it points without reprinting? <a href="/new">That's a booth — $4.99/mo</a>.</p>
+        </div>
+      </>
+    ) : (
+      <div class="pending glass-panel">
+        <h1>Finishing up…</h1>
+        <p>We're confirming your payment. This usually takes a few seconds — your download links and emailed copies appear here as soon as it clears.</p>
+        <button id="refresh" class="btn btn-primary">Refresh</button>
+        <p class="tip">Still waiting after a minute? Check your inbox — we email your QR the moment it's ready. Or reply to that email and a human helps.</p>
+      </div>
+    )}
+  </div>
+
+  <style>
+    .done { max-width: 620px; margin: 0 auto; text-align: center; }
+    .header { margin-bottom: 32px; }
+    .header h1 { font-size: 36px; margin-bottom: 12px; }
+    .header p { color: var(--text-muted); line-height: 1.6; }
+    .target { color: var(--accent); word-break: break-all; }
+    .gradient-text {
+      background: var(--accent-gradient);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .qr-card { display: flex; flex-direction: column; align-items: center; }
+    .qr-wrapper {
+      background: white; padding: 20px; border-radius: 16px; width: 280px; height: 280px;
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    .qr-wrapper img { width: 100%; height: 100%; object-fit: contain; }
+    .downloads {
+      margin-top: 28px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center;
+    }
+    .tip { margin-top: 20px; font-size: 13px; color: var(--text-muted); }
+    .upsell { margin-top: 32px; text-align: left; font-size: 14px; color: var(--text-muted); line-height: 1.6; }
+    .upsell p { margin-bottom: 8px; }
+    .upsell a { color: var(--accent); }
+    .pending h1 { font-size: 28px; margin-bottom: 12px; }
+    .pending p { color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; }
+    .pending .btn { margin: 0 auto; }
+  </style>
+
+  <script is:inline>
+    const r = document.getElementById("refresh");
+    if (r) r.onclick = () => location.reload();
+  </script>
+</Layout>

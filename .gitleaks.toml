@@ -1,0 +1,14 @@
+# Gitleaks config (CI `secrets` job + pre-commit both auto-load this).
+# Allowlist is for KNOWN NON-SECRETS only — never add a real credential here.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test-only dummy values committed on purpose"
+regexes = [
+  # Dummy 64-hex AES key for the vitest miniflare OTP_ENC_KEY binding (also
+  # quoted in plan-feat-auth-simplify.md). Prod key is minted by
+  # `openssl rand -hex 32 | wrangler secret put OTP_ENC_KEY`, never committed.
+  '''6f1d2b3c4a5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8''',
+]

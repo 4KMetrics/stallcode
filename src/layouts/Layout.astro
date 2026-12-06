@@ -1,0 +1,552 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+  // Signed-in dashboard sets this true and passes an `account` slot (the Account
+  // menu). Everything else omits it and keeps the static "Sign in" header link.
+  // An explicit flag, not Astro.slots.has(): a slot whose content is behind a
+  // runtime conditional still registers as "present", which would wrongly hide
+  // "Sign in" on the signed-OUT dashboard.
+  account?: boolean;
+  // Poster mode ("poster for viewing" rule, docs/brand.md): the page is one
+  // viewport, no scroll — compact header, flexing main, one-line footer.
+  poster?: boolean;
+  // The dashboard passes false: when signed out you're ON the sign-in page
+  // (a "Sign in" link to the page you're standing on reads broken — founder
+  // catch 2026-07-19), and mid-session-without-booth has no menu to show.
+  signinLink?: boolean;
+}
+const { title, description = "One editable QR for your booth", account = false, poster = false, signinLink = true } = Astro.props;
+// Cloudflare Web Analytics — the funnel's eyes (visit → builder → checkout). Free,
+// cookieless, one script. Token comes from the dashboard (LAUNCH.md Phase 3.3);
+// omit the env var and no beacon ships. Read at RUNTIME via cloudflare:workers —
+// import.meta.env.PUBLIC_* is inlined at build time, so a dashboard-set variable
+// never reaches it (bit us 2026-07-06: token set, beacon still absent).
+import { env } from "cloudflare:workers";
+const cfAnalyticsToken = (env as { PUBLIC_CF_ANALYTICS_TOKEN?: string }).PUBLIC_CF_ANALYTICS_TOKEN;
+// Self-referencing canonical on StallCode's single customer-facing origin.
+const appUrl = (env as { PUBLIC_SITE_URL?: string }).PUBLIC_SITE_URL ?? "https://stallco.de";
+const canonicalUrl = new URL(Astro.url.pathname, appUrl).href;
+---
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#142418" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F0F4E6" media="(prefers-color-scheme: light)" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+  </head>
+  <body class={poster ? "poster" : undefined}>
+    <header class="site-header">
+      <a class="brand" href="/">StallCode</a>
+      {/* Session-aware: a signed-in dashboard passes account + an `account` slot
+          (the Account menu) and we render that instead of the static "Sign in" link.
+          Every public page and the signed-out dashboard leave account false. */}
+      {account ? <slot name="account" /> : signinLink ? <a class="signin-link" href="/app">Sign in</a> : <slot name="header-right" />}
+    </header>
+    <main>
+      <slot />
+    </main>
+    {poster ? (
+      <footer class="site-footer poster-footer">
+        <p>
+          <a href="/guides">Guides</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/acceptable-use">Acceptable Use</a> · <a href="mailto:contact@stallco.de">contact@stallco.de</a> · <span class="attribution">Developed with love by <a href="https://4km.ai">4KM</a></span>
+        </p>
+      </footer>
+    ) : (
+      <footer class="site-footer">
+        <p>
+          Questions? <a href="mailto:contact@stallco.de">contact@stallco.de</a> — a human replies.
+        </p>
+        <p class="footer-legal">
+          <a href="/guides">Guides</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/acceptable-use">Acceptable Use</a> · <span class="attribution">Developed with love by <a href="https://4km.ai">4KM</a></span>
+        </p>
+      </footer>
+    )}
+    {cfAnalyticsToken && (
+      <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={`{"token": "${cfAnalyticsToken}"}`}></script>
+    )}
+    <style is:global>
+      /* Cascadia brand system (docs/brand.md) — both palettes come from the founder's
+         own VSCode/iTerm themes. Dark is the default; light redefines the SAME tokens
+         under prefers-color-scheme. Components must style through tokens only. */
+      :root {
+        --bg-color: #142418;
+        --bg-raised: #1a2e22;
+        --panel: #1e3628;
+        --text-main: #f5f0e0;
+        --text-muted: #8a9488;
+        --accent: #d8a030;
+        --accent-deep: #f0c040;
+        --cta-ink: #142418;
+        --secondary: #48a0e8;
+        --success: #34d399;
+        --warning: #f59e0b;
+        --danger: #f87171;
+        /* Legacy names kept so every page inherits the retheme without a rename sweep. */
+        --accent-gradient: linear-gradient(135deg, #f0c040 0%, #d8a030 100%);
+        --glass-bg: rgba(245, 240, 224, 0.04);
+        --glass-border: rgba(245, 240, 224, 0.12);
+        color-scheme: dark;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg-color: #F0F4E6;
+          --bg-raised: #F4F6EA;
+          --panel: #E6EAD8;
+          --text-main: #2A3228;
+          --text-muted: #5F6354;
+          --accent: #C4A830;
+          --accent-deep: #7A5C14;
+          --cta-ink: #2A3228;
+          --secondary: #2B7AB8;
+          --success: #0F6E3B;
+          --warning: #7E5300;
+          --danger: #B4231F;
+          --accent-gradient: linear-gradient(135deg, #9A7418 0%, #7A5C14 100%);
+          --glass-bg: rgba(42, 50, 40, 0.04);
+          --glass-border: rgba(42, 50, 40, 0.14);
+          color-scheme: light;
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: 'Outfit', system-ui, sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-main);
+        min-height: 100vh;
+        position: relative;
+        overflow-x: hidden;
+      }
+      main {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 40px 24px;
+        position: relative;
+        z-index: 1;
+      }
+      /* Poster mode: the whole document is one viewport. dvh (not vh) so iOS
+         Safari's collapsing URL bar never pushes the footer off-screen. */
+      body.poster {
+        height: 100dvh;
+        min-height: 0; /* base body min-height:100vh would win and clip the footer on iOS */
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      /* Short-viewport escape hatch (phone landscape, tiny desktop windows):
+         the poster cannot fit, so scrolling beats an untappable CTA. Portrait
+         phones stay no-scroll. */
+      @media (max-height: 560px) {
+        body.poster {
+          height: auto;
+          min-height: 100dvh;
+          overflow-y: auto;
+        }
+      }
+      body.poster main {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        max-width: 560px;
+        padding: 4px 22px;
+        display: flex;
+      }
+      body.poster .site-header {
+        width: 100%;
+        padding-top: 14px;
+      }
+      .poster-footer {
+        padding: 8px 24px calc(10px + env(safe-area-inset-bottom));
+        font-size: 12px;
+      }
+      .poster-footer a {
+        color: var(--accent-deep);
+      }
+      h1, h2, h3 {
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+      }
+      a {
+        text-decoration: none;
+        color: inherit;
+      }
+      /* Keyboard focus was invisible product-wide (outline: none on every
+         button). :focus-visible leaves mouse users untouched and gives
+         keyboard users a crafted accent ring. Text inputs are excluded —
+         browsers grant them :focus-visible even on mouse click, and they
+         already carry their own focus treatment. */
+      :is(button, .btn, a, select):focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button, .btn {
+        /* A CSS-wide keyword ('inherit') is invalid inside a font-family
+           LIST — the whole declaration was being dropped, so every button
+           rendered in the UA font instead of Outfit. Plain inherit works. */
+        font-family: inherit;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s ease;
+      }
+      .glass-panel {
+        background: var(--glass-bg);
+        border: 1px solid var(--glass-border);
+        border-radius: 20px;
+        padding: 32px;
+      }
+      .input-group {
+        margin-bottom: 20px;
+        text-align: left;
+      }
+      .input-group label {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 14px;
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+      input {
+        width: 100%;
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: var(--panel);
+        border: 1px solid var(--glass-border);
+        color: var(--text-main);
+        font-family: inherit;
+        font-size: 16px;
+        transition: all 0.2s ease;
+      }
+      input:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: var(--cta-ink);
+        padding: 16px 32px;
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 35%, transparent);
+      }
+      .btn-secondary {
+        background: var(--glass-bg);
+        color: var(--text-main);
+        padding: 12px 24px;
+        border-radius: 12px;
+        border: 1px solid var(--glass-border);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .btn-secondary:hover {
+        background: var(--panel);
+      }
+
+      .site-header {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 18px 24px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .site-header .brand {
+        font-weight: 700;
+        font-size: 17px;
+        letter-spacing: -0.01em;
+      }
+      .site-header .signin-link {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-muted);
+        padding: 8px 16px;
+        border: 1px solid var(--glass-border);
+        border-radius: 10px;
+        transition: all 0.2s ease;
+      }
+      .site-header .signin-link:hover {
+        color: var(--text-main);
+        border-color: var(--accent);
+      }
+
+      /* Account menu: a native <details> dropdown — keyboard/focus accessible with
+         zero JS — dressed in the glass language. Holds the billing/logout actions
+         that used to be crammed into the dashboard title card. */
+      .account-menu {
+        position: relative;
+      }
+      .account-menu > summary {
+        list-style: none;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-muted);
+        padding: 8px 14px;
+        border: 1px solid var(--glass-border);
+        border-radius: 10px;
+        transition: all 0.2s ease;
+        user-select: none;
+      }
+      .account-menu > summary::-webkit-details-marker { display: none; }
+      .account-menu > summary:hover,
+      .account-menu[open] > summary {
+        color: var(--text-main);
+        border-color: var(--accent);
+      }
+      .account-menu > summary svg { transition: transform 0.2s ease; }
+      .account-menu[open] > summary svg { transform: rotate(180deg); }
+      .account-panel {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 8px);
+        z-index: 20;
+        min-width: 190px;
+        padding: 8px;
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .account-panel .logout-form { margin: 0; }
+      .account-item {
+        display: block;
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        color: var(--text-main);
+        font-size: 14px;
+        font-weight: 500;
+        padding: 10px 12px;
+        border-radius: 8px;
+      }
+      .account-item:hover { background: var(--panel); }
+      .account-item:disabled { opacity: 0.5; cursor: default; }
+      .account-item-danger { color: var(--danger); }
+      .site-footer {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 24px;
+        text-align: center;
+        font-size: 13px;
+        color: var(--text-muted);
+        line-height: 1.7;
+      }
+      .site-footer a {
+        color: var(--accent-deep);
+      }
+      .footer-legal {
+        margin-top: 8px;
+        font-size: 12px;
+      }
+      .attribution {
+        white-space: nowrap; /* phrase wraps as one unit — no orphaned "4KM" */
+      }
+
+      /* Guide / SEO content pages (/guides/*) */
+      .guide {
+        text-align: left;
+        line-height: 1.7;
+        color: var(--text-main);
+      }
+      .guide h1 {
+        font-size: clamp(28px, 5vw, 38px);
+        margin-bottom: 10px;
+      }
+      .guide .guide-meta {
+        color: var(--text-muted);
+        font-size: 13px;
+        margin-bottom: 28px;
+      }
+      /* The answer-first lead: the one quotable sentence AI engines lift. */
+      .guide .lead {
+        font-size: 19px;
+        line-height: 1.6;
+        color: var(--text-main);
+        margin-bottom: 24px;
+      }
+      .guide h2 {
+        font-size: 22px;
+        margin: 36px 0 12px;
+      }
+      .guide h3 {
+        font-size: 17px;
+        margin: 24px 0 8px;
+      }
+      .guide p, .guide li {
+        color: var(--text-muted);
+        font-size: 16px;
+        margin-bottom: 14px;
+      }
+      .guide ul, .guide ol {
+        padding-left: 24px;
+        margin-bottom: 14px;
+      }
+      .guide a {
+        color: var(--accent-deep);
+      }
+      .guide strong {
+        color: var(--text-main);
+      }
+      .compare-wrap {
+        overflow-x: auto;
+        margin: 20px 0 24px;
+        border-radius: 12px;
+        border: 1px solid var(--glass-border);
+      }
+      .compare-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        min-width: 480px;
+      }
+      .compare-table th, .compare-table td {
+        text-align: left;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--glass-border);
+        color: var(--text-muted);
+      }
+      .compare-table thead th {
+        color: var(--text-main);
+        font-weight: 600;
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .compare-table tbody tr td:first-child {
+        color: var(--text-main);
+        font-weight: 600;
+      }
+      .compare-table .is-us {
+        color: var(--accent-deep);
+        font-weight: 600;
+      }
+      .cta-box {
+        margin: 32px 0;
+        padding: 24px;
+        text-align: center;
+      }
+      .cta-box h2, .cta-box h3 {
+        font-size: 19px;
+        margin: 0 0 8px;
+      }
+      .cta-box p {
+        margin: 0 auto 18px;
+        max-width: 420px;
+        font-size: 15px;
+      }
+      .related-guides {
+        margin-top: 40px;
+        padding-top: 24px;
+        border-top: 1px solid var(--glass-border);
+      }
+      .related-guides h2 {
+        font-size: 16px;
+        margin-bottom: 12px;
+      }
+      .related-guides ul {
+        list-style: none;
+        padding-left: 0;
+      }
+      .related-guides li {
+        margin-bottom: 8px;
+        font-size: 15px;
+      }
+      .guide-faq {
+        margin-top: 36px;
+      }
+      .guide-faq details {
+        border: 1px solid var(--glass-border);
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 10px;
+        background: var(--glass-bg);
+      }
+      .guide-faq summary {
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 15px;
+        color: var(--text-main);
+      }
+      .guide-faq details p {
+        margin-top: 10px;
+        font-size: 15px;
+      }
+
+      .consent-note {
+        margin-top: 12px;
+        font-size: 12px;
+        color: var(--text-muted);
+        line-height: 1.6;
+      }
+      .consent-note a {
+        color: var(--accent-deep);
+      }
+
+      /* Legal documents (/terms, /privacy, /acceptable-use) */
+      .legal {
+        text-align: left;
+        line-height: 1.7;
+        color: var(--text-main);
+      }
+      .legal h1 {
+        font-size: 32px;
+        margin-bottom: 8px;
+      }
+      .legal .legal-updated {
+        color: var(--text-muted);
+        font-size: 13px;
+        margin-bottom: 32px;
+      }
+      .legal h2 {
+        font-size: 20px;
+        margin: 32px 0 12px;
+      }
+      .legal p, .legal li {
+        color: var(--text-muted);
+        font-size: 15px;
+        margin-bottom: 12px;
+      }
+      .legal ul {
+        padding-left: 24px;
+        margin-bottom: 12px;
+      }
+      .legal a {
+        color: var(--accent-deep);
+      }
+
+      /* Micro animations */
+      .fade-in {
+        animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      @keyframes fadeIn {
+        to { opacity: 1; transform: translateY(0); }
+      }
+    </style>
+  </body>
+</html>

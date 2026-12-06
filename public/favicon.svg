@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f0c040"/>
+      <stop offset="1" stop-color="#d8a030"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#142418"/>
+  <!-- QR finder pattern, oversized: the mark -->
+  <rect x="12" y="12" width="26" height="26" rx="5" fill="none" stroke="url(#g)" stroke-width="6"/>
+  <rect x="21" y="21" width="8" height="8" rx="2" fill="url(#g)"/>
+  <!-- module dots hinting the code -->
+  <rect x="44" y="14" width="8" height="8" rx="2" fill="url(#g)"/>
+  <rect x="44" y="28" width="8" height="8" rx="2" fill="url(#g)" opacity="0.65"/>
+  <rect x="14" y="44" width="8" height="8" rx="2" fill="url(#g)" opacity="0.65"/>
+  <rect x="28" y="44" width="8" height="8" rx="2" fill="url(#g)" opacity="0.4"/>
+  <rect x="44" y="44" width="8" height="8" rx="2" fill="url(#g)"/>
+</svg>

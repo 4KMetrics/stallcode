@@ -1,0 +1,80 @@
+---
+export const prerender = true;
+import Layout from "../../layouts/Layout.astro";
+
+const updated = "July 18, 2026";
+
+// These four Q&As lived on the landing page until the poster redesign
+// (docs/brand.md: the landing is one screen, no scroll). The copy moved here
+// verbatim so the answers — and their FAQPage schema — stay crawlable.
+const faq = [
+  {
+    q: "How do I print the QR code?",
+    a: "After you publish, your dashboard has one-click PNG and print-ready PDF downloads. Print it at any size — we verify the code stays scannable. Laminate it once; you'll never need another.",
+  },
+  {
+    q: "What if I can't log in at my stall?",
+    a: "Sign in with a 6-digit code we email to the address you paid with — no password to forget. Still stuck mid-market? Email contact@stallco.de and a human helps. Your page stays live for customers the whole time.",
+  },
+  {
+    q: "How do I cancel?",
+    a: "Cancel anytime from your dashboard — two clicks, no phone call. Your page stays up for everything you've already paid for, and your QR keeps its home if you come back next season.",
+  },
+  {
+    q: "What happens if I stop paying?",
+    a: "Your page freezes — visitors still see it, you just can't edit it. We keep it for 6 months, so re-subscribing next season unfreezes the same page and the same QR code — no reprint.",
+  },
+];
+
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+---
+
+<Layout
+  title="Questions Vendors Ask About StallCode | StallCode"
+  description="Printing your QR, logging in at the stall, canceling, and what happens if you stop paying — the questions market vendors ask before setting up StallCode, answered straight."
+>
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
+
+  <article class="guide">
+    <h1>Questions vendors ask</h1>
+    <p class="guide-meta">Last updated: {updated} · A StallCode guide</p>
+
+    <p class="lead">
+      Before a vendor prints a StallCode sign, four questions come up almost every time: how printing works,
+      what happens when you can't log in mid-market, how to cancel, and what happens to your page if you stop
+      paying. Straight answers below.
+    </p>
+
+    <section class="guide-faq">
+      {faq.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </section>
+
+    <div class="cta-box glass-panel">
+      <h2>Ready when you are</h2>
+      <p>One printed QR, one editable booth page, live in about two minutes. $4.99/month or $50/year.</p>
+      <a href="/new" class="btn btn-primary">Build my booth page →</a>
+    </div>
+
+    <section class="related-guides">
+      <h2>Related guides</h2>
+      <ul>
+        <li><a href="/guides/qr-code-for-craft-fair-booth">QR code for a craft-fair booth →</a></li>
+        <li><a href="/guides/update-qr-code-without-reprinting">How to update a QR code without reprinting →</a></li>
+        <li><a href="/guides/free-qr-code-that-doesnt-expire">Free QR code that doesn't expire →</a></li>
+      </ul>
+    </section>
+  </article>
+</Layout>

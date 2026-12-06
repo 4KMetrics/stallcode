@@ -1,0 +1,152 @@
+---
+export const prerender = true;
+import Layout from "../../layouts/Layout.astro";
+
+const updated = "July 6, 2026";
+
+const faq = [
+  {
+    q: "Is there a truly free dynamic QR code with no subscription?",
+    a: "Not in a way you can rely on. A dynamic code needs a live redirect running somewhere, and 'free' versions pay for that with a trial, a scan cap, or ads that can disappear. If a code has to stay editable, someone has to keep the redirect alive — that cost is the subscription. The honest no-subscription option is a static code.",
+  },
+  {
+    q: "What's the cheapest way to get a dynamic QR code?",
+    a: "Among tools that host the page too, StallCode is $4.99/month or $50/year. Bitly's cheapest paid tier is $10/month billed annually, and Uniqode starts around $5/month but is annual-billing only. If you never need to edit the destination, a one-time static code (StallCode charges $2.99) is cheaper than any subscription.",
+  },
+  {
+    q: "Can I avoid a subscription by using a static QR code?",
+    a: "Yes — that's the honest no-subscription route. A static code encodes your link directly, costs nothing to keep alive, and never expires. The trade-off is that you can't change where it points later without reprinting. StallCode sells one for $2.99 once.",
+  },
+  {
+    q: "Do cheap dynamic QR codes still work long-term?",
+    a: "They work as long as the provider keeps the redirect running and you keep the plan active. The risk with the very cheapest or free options is that the redirect gets switched off, which kills every printed copy. Choose a provider whose pricing is transparent and keep a static fallback for anything you print.",
+  },
+];
+
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+---
+
+<Layout
+  title="Cheap Dynamic QR Code Without a Subscription: Honest Pricing (2026) | StallCode"
+  description="Dynamic QR codes need a live redirect, so 'no subscription' has real limits. Honest price comparison vs Bitly, Uniqode & Linktree — plus a $2.99 static option."
+>
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
+
+  <article class="guide">
+    <h1>Cheap dynamic QR code, no subscription: an honest breakdown</h1>
+    <p class="guide-meta">Last updated: {updated} · A StallCode guide</p>
+
+    <p class="lead">
+      A dynamic QR code needs a server keeping its redirect alive, so a genuinely <em>no-subscription</em>
+      dynamic code isn't really possible — but you can get one cheaply ($4.99/month, hosted page included) or
+      skip the subscription entirely with a $2.99 static code that never expires.
+    </p>
+
+    <p>
+      If you understand dynamic QR codes and just hate SaaS pricing, this page is the straight answer, with real
+      numbers and links to every competitor's own pricing page so you can check them yourself.
+    </p>
+
+    <h2>Why "dynamic" and "no subscription" pull against each other</h2>
+    <p>
+      A dynamic code doesn't hold your link — it holds a redirect that a provider runs. Editing where the code
+      points is only possible because that redirect exists, and keeping it running costs money every month.
+      "Free forever + editable" almost always means a trial that ends, a scan cap you'll hit, or an ad-funded
+      redirect that can vanish and take your printed codes with it. The only way to truly own a code outright is
+      static — and static can't be edited. Pick your trade-off honestly.
+    </p>
+
+    <h2>Honest price comparison (July 2026)</h2>
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr><th>Option</th><th>Price</th><th>Editable later?</th><th>Hosted page?</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="is-us">StallCode — static</td>
+            <td class="is-us">$2.99 once</td>
+            <td class="is-us">No (never expires)</td>
+            <td class="is-us">No — direct link</td>
+          </tr>
+          <tr>
+            <td class="is-us">StallCode — booth</td>
+            <td class="is-us">$4.99/mo or $50/yr</td>
+            <td class="is-us">Yes</td>
+            <td class="is-us">Yes</td>
+          </tr>
+          <tr>
+            <td>Bitly</td>
+            <td><a href="https://bitly.com/pages/pricing" rel="nofollow">$10/mo (annual); free = 2/mo</a></td>
+            <td>Yes</td>
+            <td>No</td>
+          </tr>
+          <tr>
+            <td>Uniqode</td>
+            <td><a href="https://www.uniqode.com/pricing" rel="nofollow">from $5/mo, annual only</a></td>
+            <td>Yes</td>
+            <td>Higher tiers</td>
+          </tr>
+          <tr>
+            <td>Linktree</td>
+            <td><a href="https://linktr.ee/s/pricing" rel="nofollow">Free (branded) / Pro $15/mo</a></td>
+            <td>Yes</td>
+            <td>Yes (link-in-bio)</td>
+          </tr>
+          <tr>
+            <td>QRCode Monkey</td>
+            <td>Free</td>
+            <td>No (static only)</td>
+            <td>No</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Every price above was checked against the provider's own pricing page in July 2026 — follow the links for
+      the current figure, since these move. The pattern is consistent: the tools that let you edit a printed
+      code charge a recurring fee, and most bill annually.
+    </p>
+
+    <h2>So what should you actually pick?</h2>
+    <ul>
+      <li><strong>The link will never change</strong> → static code, $2.99 once. Cheaper than any subscription, and it can't be switched off.</li>
+      <li><strong>The link might change, and you want the cheapest honest option</strong> → StallCode booth at $4.99/mo, which also gives you a full page (payments, socials, email) instead of just a redirect.</li>
+      <li><strong>You already have a page you like and only need the redirect</strong> → Bitly or Uniqode work, just expect annual billing and a higher headline price.</li>
+    </ul>
+
+    <div class="cta-box glass-panel">
+      <h3>Two honest options, no lock-in</h3>
+      <p>Never changing it? Grab a $2.99 static code, yours forever. Might change it? A $4.99/month booth page with an editable QR — cancel anytime.</p>
+      <a href="/oneshot" class="btn btn-primary">$2.99 static QR</a>
+      <a href="/new" class="btn btn-secondary" style="margin-left:10px;">$4.99/mo booth</a>
+    </div>
+
+    <section class="guide-faq">
+      <h2>Common questions</h2>
+      {faq.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </section>
+
+    <nav class="related-guides">
+      <h2>Related guides</h2>
+      <ul>
+        <li><a href="/guides/update-qr-code-without-reprinting">How to update a QR code without reprinting</a></li>
+        <li><a href="/guides/free-qr-code-that-doesnt-expire">Free QR code that doesn't expire: the honest answer</a></li>
+        <li><a href="/guides/linktree-alternative-for-market-vendors">The Linktree alternative built for market vendors</a></li>
+      </ul>
+    </nav>
+  </article>
+</Layout>

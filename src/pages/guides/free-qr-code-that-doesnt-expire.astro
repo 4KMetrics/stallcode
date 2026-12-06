@@ -1,0 +1,139 @@
+---
+export const prerender = true;
+import Layout from "../../layouts/Layout.astro";
+
+const updated = "July 6, 2026";
+
+const faq = [
+  {
+    q: "Do QR codes expire?",
+    a: "The QR pattern itself never expires — a static QR that encodes your link directly will scan for decades. What expires is the redirect behind a dynamic QR code: if that was a free trial, the provider switches it off when the trial ends and scanning shows an error or a sales page instead of your link.",
+  },
+  {
+    q: "Why did my free QR code stop working?",
+    a: "You almost certainly made a dynamic QR code on a free trial. A dynamic code does not contain your link — it contains a short redirect owned by the provider. When the trial ends (commonly 14 days), the provider deactivates that redirect, so the printed code goes dead even though the ink on it never changed.",
+  },
+  {
+    q: "Is StallCode's $2.99 QR code really forever?",
+    a: "Yes. It is a static QR code: your link is encoded directly into the pattern, so there is no account, no server, and nothing that can be switched off. You pay $2.99 once and download the PNG, SVG, and PDF to keep. It will scan as long as the page you pointed it at still exists.",
+  },
+  {
+    q: "What is the catch with a static QR code?",
+    a: "A static code can never be edited. Because the link lives inside the pattern, changing where it points means generating a new code and reprinting. If you need to change the destination later without reprinting, that requires a dynamic code and a live redirect — which is a subscription by nature.",
+  },
+];
+
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+---
+
+<Layout
+  title="Free QR Code That Doesn't Expire? The Honest Answer | StallCode"
+  description="Many 'free' QR codes are dynamic trials that stop working after 14 days. A static QR never expires — get one for $2.99, yours forever, no subscription."
+>
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
+
+  <article class="guide">
+    <h1>A free QR code that doesn't expire: the honest version</h1>
+    <p class="guide-meta">Last updated: {updated} · A StallCode guide</p>
+
+    <p class="lead">
+      A QR code that never expires has to be a <strong>static</strong> one — the pattern encodes your link
+      directly, so it works forever with no account behind it. The "free" codes that suddenly stop working
+      are <strong>dynamic</strong> codes on a trial: when the trial ends, the provider switches the code off.
+    </p>
+
+    <p>
+      If you printed a QR code, laminated it, put it on your stall — and then one day it stopped taking people
+      anywhere, you didn't do anything wrong. You almost certainly used a free <em>dynamic</em> QR generator,
+      and the free part was a trial. Here's exactly what happened and how to get one that genuinely lasts.
+    </p>
+
+    <h2>Why did your "free" QR code stop working?</h2>
+    <p>
+      A dynamic QR code does not contain your link. It contains a short redirect URL owned by the company that
+      made it. Every scan bounces through that company's servers, which then send the phone on to your real
+      link. That indirection is what lets you edit the destination later — but it also means the company can
+      turn your code off.
+    </p>
+    <p>
+      That's what a "free trial" QR code is. As of July 2026, QR Code Generator (qr-code-generator.com, by
+      Egoditor) states in its own support pages that dynamic codes made during the 14-day free trial are
+      <a href="https://support.qr-code-generator.com/hc/en-us/articles/7665046137613-What-happens-to-my-account-and-QR-Codes-when-the-trial-expires" rel="nofollow">
+      deactivated when the trial ends</a> — after which a scan lands on a service page, not your destination.
+      It's not just them: the same pattern shows up across the industry (QRFY runs a 7-day trial, QR Tiger caps
+      free codes at 500 scans). Notably, the same providers confirm that
+      <a href="https://support.qr-code-generator.com/hc/en-us/articles/7665040427405-Will-my-Static-QR-Codes-expire-at-the-end-of-the-free-trial" rel="nofollow">
+      static codes keep working</a> after the trial — because there's nothing to switch off.
+    </p>
+
+    <h2>Static vs dynamic — the one difference that matters</h2>
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr><th>&nbsp;</th><th>Static QR</th><th>Dynamic QR</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Where the link lives</td><td>Inside the pattern</td><td>On the provider's server</td></tr>
+          <tr><td>Can it expire?</td><td>No — nothing to switch off</td><td>Yes — if the account or trial lapses</td></tr>
+          <tr><td>Can you edit where it points?</td><td>No</td><td>Yes</td></tr>
+          <tr><td>Needs an ongoing account?</td><td>No</td><td>Yes</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      So the trade-off is real and unavoidable: a code that never expires (static) can't be edited, and a code
+      you can edit (dynamic) depends on someone keeping the redirect alive. Anyone promising "free, forever,
+      <em>and</em> editable" is quietly relying on a trial or an ad-funded redirect that can vanish.
+    </p>
+
+    <h2>How to get a QR code that genuinely lasts</h2>
+    <p>
+      Pick based on one question — <strong>will the link ever need to change?</strong>
+    </p>
+    <ul>
+      <li>
+        <strong>No, it's fixed</strong> (your Etsy shop, your Instagram, your one payment link): get a static
+        code. StallCode does this for <strong>$2.99 once</strong> — you download the PNG, SVG, and PDF and
+        they're yours with no account and nothing to renew. It will never expire.
+      </li>
+      <li>
+        <strong>Yes, it might change</strong> (a menu, a rotating offer, a handle you'll swap): you need a
+        dynamic code, which means a subscription somewhere. StallCode's is <strong>$4.99/month</strong> and
+        includes the page the code points to — and if you ever cancel, your original static fallback still works.
+      </li>
+    </ul>
+
+    <div class="cta-box glass-panel">
+      <h3>Get one that's actually yours</h3>
+      <p>Pay $2.99 once, download a print-ready QR that scans straight to your link, and keep it forever. No account, no expiry.</p>
+      <a href="/oneshot" class="btn btn-primary">Make my $2.99 QR →</a>
+    </div>
+
+    <section class="guide-faq">
+      <h2>Common questions</h2>
+      {faq.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </section>
+
+    <nav class="related-guides">
+      <h2>Related guides</h2>
+      <ul>
+        <li><a href="/guides/update-qr-code-without-reprinting">How to update a QR code without reprinting</a></li>
+        <li><a href="/guides/cheap-dynamic-qr-code-no-subscription">Cheap dynamic QR code without a subscription: honest pricing</a></li>
+        <li><a href="/guides/qr-code-for-craft-fair-booth">QR code for a craft-fair booth: what to link</a></li>
+      </ul>
+    </nav>
+  </article>
+</Layout>

@@ -1,0 +1,48 @@
+{
+  "name": "stallcode",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "npm run build && npm run e2e:vars && rm -rf .wrangler/state/v3/kv && npm run migrate:local && (lsof -ti :8788 | xargs kill 2>/dev/null || true) && wrangler dev --config dist/server/wrangler.json --persist-to .wrangler/state --port 8788 --ip 127.0.0.1 --local-protocol https",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "migrate:local": "wrangler d1 migrations apply qr_db --local",
+    "migrate:remote": "wrangler d1 migrations apply qr_db --remote",
+    "deploy:prod": "wrangler d1 migrations apply qr_db --remote && wrangler deploy --config dist/server/wrangler.json",
+    "e2e": "npm run build && npm run e2e:vars && rm -rf .wrangler/state/v3/kv && npm run migrate:local && playwright test",
+    "e2e:vars": "node -e \"require('fs').writeFileSync('dist/server/.dev.vars','SESSION_HMAC_SECRET=ci-dummy-not-a-real-secret\\nSTRIPE_SECRET_KEY=sk_test_dummy\\nSTRIPE_WEBHOOK_SECRET=whsec_dummy\\nRESEND_API_KEY=re_dummy\\nOTP_ENC_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\nCRON_SECRET=dummy\\nADMIN_SECRET=dummy\\n')\"",
+    "smoke:prod": "bash scripts/smoke-prod.sh",
+    "preview:pr": "bash scripts/preview-pr.sh"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^14.4.10",
+    "astro": "^7.4.14",
+    "fast-png": "^8.0.0",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
+    "resend": "^6.12.4",
+    "stripe": "^22.2.1",
+    "zxing-wasm": "^2.2.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.9",
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@playwright/test": "^1.61.1",
+    "@types/qrcode": "^1.5.6",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.8",
+    "wrangler": "^4.171.0"
+  },
+  "overrides": {
+    "vite": "^8.4.1",
+    "undici": "^7.28.0",
+    "ws": "^8.21.0",
+    "esbuild": "^0.28.1",
+    "yaml": "^2.8.3"
+  }
+}

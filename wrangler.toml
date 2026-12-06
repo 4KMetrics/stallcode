@@ -1,0 +1,91 @@
+name = "stallcode"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Prod workers.dev route stays OFF (canonical host is stallco.de). Preview URLs
+# are OFF in this public repo: a preview build runs with the production bindings
+# and secrets, so never build untrusted branches or pull requests against them.
+workers_dev = false
+preview_urls = false
+
+# Custom Worker entry: re-exports Astro's fetch + adds a native scheduled() handler.
+# @astrojs/cloudflare only defaults `main` to its own server entrypoint when unset,
+# so this override is respected and the adapter's virtual modules still resolve
+# (src/worker.ts imports @astrojs/cloudflare/entrypoints/server). Survives the build
+# into dist/server/wrangler.json.
+main = "src/worker.ts"
+
+# Native Cron Triggers — scheduling lives inside Cloudflare (no GitHub Actions, no
+# HTTP, no bot-challenge). Maps to src/lib/jobs/run.ts:runScheduled:
+#   hourly  → cleanup · 3:30 → aggregate · 9:00 → lifecycle+renewals+ops-watch
+#   monthly (1st, 10:00) → scan-report
+[triggers]
+crons = ["0 * * * *", "30 3 * * *", "0 9 * * *", "0 10 1 * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "qr_db"
+database_id = "00000000-0000-0000-0000-000000000000" # replace with your D1 database id
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "00000000000000000000000000000000" # replace with your KV namespace id
+
+# Single customer-facing domain: marketing, builder, dashboard, auth, APIs, and
+# vendor pages (what every printed QR encodes: stallco.de/<slug>).
+[[routes]]
+pattern = "stallco.de"
+custom_domain = true
+
+# Prerendered assets pass through the Worker so every response receives the same
+# security headers. At our volume the extra invocations are noise.
+[assets]
+binding = "ASSETS"
+directory = "./dist/client"
+run_worker_first = true
+
+# Workers Logs are OFF (owner decision 2026-12-06: no stored logs, to keep
+# Cloudflare observability billing at zero). Nothing is persisted in the
+# dashboard. What remains: emit() → Grafana Loki for curated money-path events,
+# and `wrangler tail` for live output while debugging. `enabled` is shorthand
+# for logs.enabled; both are set so a dashboard toggle cannot leave it ambiguous.
+[observability]
+enabled = false
+
+[observability.logs]
+enabled = false
+invocation_logs = false
+
+[observability.traces]
+enabled = false
+
+# R2 binding (QR_ASSETS): asset storage IS built now (plan-feat-look-step.md Task 4)
+# — vendor-uploaded one-shot logo PNGs, quarantined under oneshot-pending/<uuid>.png
+# until (and after) purchase. Bucket created 2026-07-19 via `wrangler r2 bucket create`.
+[[r2_buckets]]
+binding = "QR_ASSETS"
+bucket_name = "qr-assets"
+
+[vars]
+PUBLIC_SITE_URL = "https://stallco.de"
+EMAIL_FROM = "StallCode <hello@stallco.de>"
+# Zone id of stallco.de (not sensitive) — purgeCache() targets it so a vendor's
+# link edit evicts the edge-cached booth page instantly instead of after the 1h
+# TTL. Pairs with the CF_API_TOKEN secret (owner batch §2, set 2026-07-06).
+CF_ZONE_ID = "00000000000000000000000000000000" # replace with your Cloudflare zone id
+# Cloudflare Web Analytics beacon token (public — it ships in the HTML to every
+# visitor). Replace this with the stallco.de site token before production cutover;
+# that replacement is a hard gate in docs/runbook-domain-cutover.md. Pinned HERE,
+# not the dashboard: `wrangler deploy`
+# replaces plaintext vars with this [vars] block, so dashboard-added values are
+# silently wiped on every deploy (ate the owner's first two attempts, 2026-07-06).
+PUBLIC_CF_ANALYTICS_TOKEN = "" # your Cloudflare Web Analytics beacon token (optional)
+
+# Billing guardrail: cap per-invocation CPU so a pathological request can never
+# burn unbounded CPU-ms. Workers PAID only: the Free plan rejects the upload
+# outright ("CPU limits are not supported for the Free plan", code 100328) and
+# has nothing to guard — it bills no CPU and enforces its own 10 ms ceiling.
+# Uncomment on Workers Paid.
+# [limits]
+# cpu_ms = 10000

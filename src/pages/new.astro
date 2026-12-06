@@ -1,0 +1,1516 @@
+---
+export const prerender = false;
+import Layout from '../layouts/Layout.astro';
+import LogoTranscodeScript from '../components/LogoTranscodeScript.astro';
+import { BRAND_ICON_PATHS } from '../lib/brand-icons';
+import { CONTACT_VALIDATION_CLIENT_SCRIPT } from '../lib/contact-validation';
+import { STYLES } from '../lib/styles';
+import { env } from 'cloudflare:workers';
+
+// Ink colors reuse the scan-gated registry palettes, including plain black.
+const hex = (rgb: readonly [number, number, number]) =>
+  '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('');
+const PRESETS = STYLES.map((s) => [hex(s.dark), hex(s.light), s.name]);
+---
+
+<Layout title="Build your booth page | StallCode" poster signinLink={false}>
+  <a slot="header-right" class="wiz-exit" href="/">Later&nbsp;&rarr;</a>
+  <div class="builder-grid">
+    <section class="wiz glass-panel">
+      <div class="wiz-top">
+        <button id="wiz-back" class="wiz-back" type="button" hidden>&larr; Back</button>
+        <div class="wiz-dots" aria-label="Step progress">
+          <button type="button" class="dot active" aria-label="Step 1" disabled></button><button type="button" class="dot" aria-label="Step 2" disabled></button><button type="button" class="dot" aria-label="Step 3" disabled></button><button type="button" class="dot" aria-label="Step 4" disabled></button><button type="button" class="dot" aria-label="Step 5" disabled></button>
+        </div>
+      </div>
+      <div id="canceled-banner" class="canceled-banner" hidden>No charge was made — your page is still here.</div>
+
+      {/* Step 1 — WHO: name + printed URL (availability gates Next). */}
+      <div class="wiz-step" id="step-who">
+        <h2>Your stall</h2>
+        <p class="step-sub">Name it and claim your printed URL — the URL never changes.</p>
+        <div class="input-group">
+          <label for="slug">Your URL (stallco.de/)</label>
+          <div class="url-input-wrapper">
+            <span class="url-prefix">stallco.de/</span>
+            <input id="slug" type="text" placeholder="your-name" />
+          </div>
+          <span id="slugmsg" class="status-msg"></span>
+        </div>
+        <div class="input-group">
+          <label for="name">Business Name</label>
+          <input id="name" placeholder="e.g. Jane's Honey &amp; Wax" />
+        </div>
+      </div>
+
+      {/* Step 2 — PAY WITH: tap a network to add it. Skippable. */}
+      <div class="wiz-step" id="step-pay" hidden>
+        <h2>Pay with</h2>
+        <p class="step-sub">Tap to add how customers pay you. Skip if you're cash-only.</p>
+        <div class="step-scroll"><div id="pay-container"></div></div>
+        <div class="add-pay">
+          <button type="button" class="add-pay-btn pay-paypal" data-type="paypal">PayPal</button>
+          <button type="button" class="add-pay-btn pay-venmo" data-type="venmo">Venmo</button>
+          <button type="button" class="add-pay-btn pay-stripe" data-type="stripe">Stripe</button>
+          <button type="button" class="add-pay-btn pay-cashapp" data-type="cashapp">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d={BRAND_ICON_PATHS.cashapp} />
+            </svg>
+            <span>Cash App</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Step 3 — FIND US: website + links; first link = the page's big button. */}
+      <div class="wiz-step" id="step-find" hidden>
+        <h2>Find us</h2>
+        <p class="step-sub">Your website, menu, socials — the first link becomes the big button.</p>
+        <div class="step-scroll"><div id="links-container"></div></div>
+        <div class="add-link-actions">
+          <button id="addlink" class="btn btn-secondary" type="button">+ Add Link</button>
+          <button id="addcontact" class="btn btn-secondary" type="button">+ Add contact card</button>
+        </div>
+      </div>
+
+      {/* Step 4 — YOUR LOOK: two customer goals only. Ink owns color; My brand
+          owns verified logo upload. */}
+      <div class="wiz-step" id="step-look" hidden>
+        <h2>Your look</h2>
+        <p class="step-sub">Choose an ink color or add your logo.</p>
+        <div class="step-scroll">
+          <div class="qr-slot look-hero-slot">
+            <img id="look-hero-img" alt="Your printable QR code" width="168" height="168" />
+            <div class="logo-chip" id="look-logo-chip" hidden><img id="look-logo-chip-img" alt="" /></div>
+          </div>
+          <p class="scan-badge" id="look-scan-badge" hidden aria-live="polite"></p>
+          <p class="look-caption" id="look-caption"></p>
+
+          <div class="looks" id="looks">
+            <button type="button" class="lk active" data-look="ink" id="look-lk-ink" aria-pressed="true">Ink</button>
+            <button type="button" class="lk" data-look="brand" id="look-lk-brand" aria-pressed="false">My brand</button>
+          </div>
+          <button type="button" class="change-logo-link" id="look-logo-change" hidden>Choose logo</button>
+
+          <div id="look-colors-panel" class="disclosure-panel">
+            <div class="presets" id="look-presets" role="group" aria-label="Preset color pairs"></div>
+          </div>
+
+          <input id="look-logo-file" type="file" accept="image/*,.svg" hidden />
+        </div>
+      </div>
+
+      {/* Step 5 — PUBLISH: see-before-you-pay IS this step (replaces the old modal). */}
+      <div class="wiz-step" id="step-publish" hidden>
+        <h2>Looks right?</h2>
+        <div id="cf-url" class="booth-url"></div>
+        {/* The paid-for artifact IS the QR (founder direction 2026-07-18):
+            show the real printable code + a network-free summary — no iframe. */}
+        <div class="qr-slot">
+          <img id="cf-qr" alt="Your printable QR code" width="168" height="168" />
+        </div>
+        <div class="plan-select" id="plans">
+          <button type="button" class="plan active" data-plan="yearly">
+            <span class="plan-badge">Best value</span>
+            <span class="plan-name">Full season · Yearly</span>
+            <span class="plan-price">$50<small>/yr</small></span>
+            <span class="plan-sub">2 months free</span>
+          </button>
+          <button type="button" class="plan" data-plan="monthly">
+            <span class="plan-name">Monthly</span>
+            <span class="plan-price">$4.99<small>/mo</small></span>
+            <span class="plan-sub">billed monthly</span>
+          </button>
+        </div>
+        <p class="consent-note">By publishing you agree to the <a href="/terms">Terms of Service</a>, <a href="/privacy">Privacy Policy</a>, and <a href="/acceptable-use">Acceptable Use Policy</a>.</p>
+        <button id="publish" class="btn btn-primary w-full publish-btn">Publish</button>
+        <p id="err" class="error-msg"></p>
+      </div>
+
+      <div class="wiz-nav">
+        <button id="wiz-next" class="btn btn-primary w-full" type="button">Next</button>
+        <p id="wiz-signin-hint" class="wiz-signin-hint">Already have a booth page? <a href="/app">Sign in</a></p>
+      </div>
+    </section>
+
+    {/* Desktop-only live preview column; on phones the PUBLISH step carries the frame. */}
+    <aside class="preview-section">
+      <div class="qr-card glass-panel sticky">
+        <h3 id="preview-qr-title">QR Preview</h3>
+        <div id="preview-qr-wrapper" class="qr-wrapper">
+          <div id="qrpreview" class="qr-placeholder">
+            <span class="placeholder-text">Enter a URL to generate QR</span>
+          </div>
+        </div>
+        <h3 id="preview-title" class="preview-title" hidden>Your page</h3>
+        <div id="phone-preview" class="phone-frame" hidden>
+          <iframe id="livepreview" title="Live preview of your booth page" sandbox=""></iframe>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <style>
+    .canceled-banner {
+      background: color-mix(in srgb, var(--success) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--success) 40%, transparent);
+      color: var(--success);
+      padding: 14px 18px;
+      border-radius: 12px;
+      text-align: center;
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+    .canceled-banner[hidden] { display: none; }
+    .url-input-wrapper {
+      display: flex;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+    .url-input-wrapper:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+    .url-prefix {
+      padding: 14px 0 14px 16px;
+      color: var(--text-muted);
+      font-size: 16px;
+    }
+    .url-input-wrapper input {
+      border: none;
+      background: transparent;
+      padding-left: 4px;
+      box-shadow: none;
+    }
+    .url-input-wrapper input:focus {
+      box-shadow: none;
+    }
+    .status-msg {
+      display: block;
+      margin-top: 6px;
+      font-size: 13px;
+      min-height: 20px;
+      color: var(--success);
+    }
+    .status-msg.error {
+      color: var(--danger);
+    }
+    .links-section {
+      margin-top: 32px;
+      padding-top: 32px;
+      border-top: 1px solid var(--glass-border);
+    }
+    .links-header {
+      margin-bottom: 16px;
+    }
+    .links-header h3 {
+      font-size: 16px;
+      color: var(--text-main);
+    }
+    :global(.link-item) {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--glass-border);
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+    .link-item-row {
+      display: flex;
+      gap: 12px;
+    }
+    /* Row type selector — matches the app's dark input surface (globals style
+       <input> but not <select>). */
+    :global(.link-type) {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    :global(.link-type option) { color: initial; }
+    /* Payment handle input: prefix chip (@ / $ / paypal.me/) + borderless input,
+       mirroring the slug .url-input-wrapper. */
+    :global(.handle-input-wrapper) {
+      display: flex;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+    :global(.handle-input-wrapper:focus-within) {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+    :global(.handle-prefix) {
+      padding: 14px 0 14px 16px;
+      color: var(--text-muted);
+      font-size: 16px;
+      white-space: nowrap;
+    }
+    :global(.handle-input) {
+      border: none;
+      background: transparent;
+      padding-left: 4px;
+      box-shadow: none;
+    }
+    :global(.handle-input:focus) { box-shadow: none; }
+    :global(.editor-row-icon) {
+      width: 16px;
+      height: 16px;
+      display: flex;
+      align-items: center;
+    }
+    :global(.editor-group-label) {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 14px 0 4px;
+      text-align: left;
+    }
+    .editor-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 8px 0;
+      text-align: left;
+    }
+    :global(.row-controls) {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      min-height: 20px;
+    }
+    :global(.row-controls .editor-row-icon) { margin-right: auto; }
+    :global(.remove-link), :global(.move-link) {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.06);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: 1px solid var(--glass-border);
+      transition: all 0.15s ease;
+    }
+    :global(.move-link:hover) { color: var(--text-main); background: var(--panel); }
+    :global(.remove-link:hover) {
+      background: var(--danger);
+      color: white;
+      border-color: var(--danger);
+    }
+    .add-link-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .add-link-actions [hidden] { display: none; }
+    .add-link-actions > :only-child { grid-column: 1 / -1; }
+    :global(.contact-card-label) {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    :global(.contact-card .input-group) { margin-bottom: 0; }
+    :global(.contact-card .input-group label) { display: block; margin-bottom: 6px; }
+    :global(.contact-error) {
+      margin: 0;
+      color: var(--danger);
+      font-size: 12px;
+    }
+    :global(.contact-error[hidden]) { display: none; }
+    .w-full {
+      width: 100%;
+    }
+    .publish-section {
+      margin-top: 40px;
+    }
+    .plan-select {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .plan {
+      position: relative;
+      flex: 1;
+      padding: 16px 14px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,0.02);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      align-items: center;
+      color: var(--text-main);
+      transition: all 0.15s ease;
+    }
+    .plan:hover { border-color: var(--accent); }
+    .plan.active {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+    }
+    .plan-badge {
+      position: absolute;
+      top: -9px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent);
+      color: var(--cta-ink);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .plan-name { font-size: 13px; color: var(--text-muted); }
+    .plan-price { font-size: 20px; font-weight: 700; }
+    .plan-price small { font-size: 12px; font-weight: 400; color: var(--text-muted); }
+    .plan-sub { font-size: 11px; color: var(--accent); }
+    .plan:not(.active) .plan-sub { color: var(--text-muted); }
+    .tip {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .publish-btn {
+      font-size: 18px;
+      padding: 18px;
+    }
+    .error-msg {
+      color: var(--danger);
+      text-align: center;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    .sticky {
+      position: sticky;
+      top: 40px;
+    }
+    .preview-title { margin-top: 20px; }
+    .phone-frame {
+      margin-top: 12px;
+      border: 6px solid #0d0c10;
+      border-radius: 24px;
+      overflow: hidden;
+      aspect-ratio: 375 / 560;
+      background: #050505;
+    }
+    .phone-frame iframe { width: 100%; height: 100%; border: 0; }
+    :global(.phone-frame-modal) { max-width: 250px; margin: 12px auto; aspect-ratio: 375 / 460; }
+    .qr-card {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .qr-card h3 {
+      margin-bottom: 24px;
+      font-size: 18px;
+    }
+    .qr-wrapper {
+      background: white;
+      padding: 16px;
+      border-radius: 16px;
+      width: 200px;
+      height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    .qr-wrapper[hidden] { display: none; }
+    .qr-placeholder {
+      width: 100%;
+      height: 100%;
+      border: 2px dashed #ccc;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+    }
+    :global(.placeholder-text) {
+      color: #767676;
+      font-size: 13px;
+    }
+    #qrpreview img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .confirm-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    /* `display: flex` above outranks the UA `[hidden] { display: none }`, so the
+       hidden state must be restated at author specificity or the modal shows on load. */
+    .confirm-overlay[hidden] {
+      display: none;
+    }
+    .confirm-modal {
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .confirm-modal h2 { font-size: 24px; margin-bottom: 4px; }
+    .confirm-sub { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
+    .booth-preview {
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 24px 16px;
+      margin-bottom: 20px;
+      background: var(--panel);
+    }
+    .booth-name { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+    .booth-url { font-size: 13px; color: var(--accent); margin-bottom: 16px; }
+    .booth-links { display: flex; flex-direction: column; gap: 8px; }
+    .booth-links span {
+      display: block;
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--glass-border);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .confirm-actions { display: flex; flex-direction: column; gap: 10px; }
+    .confirm-note { margin-top: 14px; font-size: 12px; color: var(--text-muted); }
+
+    /* ---- Wizard chrome (poster mode: the page never scrolls; long link
+       lists scroll INSIDE their step — bounded-list, not page, scrolling). */
+    :global(body.poster main) { max-width: 1040px; }
+    .builder-grid { flex: 1; min-height: 0; display: flex; gap: 24px; width: 100%; }
+    .wiz { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; padding: 16px 20px; }
+    .preview-section { display: none; }
+    @media (min-width: 900px) {
+      .builder-grid.compact-step { align-items: flex-start; }
+      .preview-section { display: block; width: 320px; height: 100%; flex: none; min-height: 0; }
+      .preview-section .qr-card { box-sizing: border-box; height: 100%; padding: 20px; }
+      .preview-section .qr-card h3 { margin-bottom: 12px; }
+      .preview-section .preview-title { margin-top: 12px; }
+      .preview-section .phone-frame { flex: 1; min-height: 0; max-height: 460px; max-width: 100%; }
+      .builder-grid.compact-step .preview-section,
+      .builder-grid.compact-step .preview-section .qr-card { height: auto; }
+      .builder-grid.compact-step .preview-section .phone-frame { flex: none; width: 100%; }
+      #step-who { flex: none; }
+    }
+    .wiz-top { position: relative; display: flex; justify-content: center; align-items: center; min-height: 30px; margin-bottom: 8px; }
+    .wiz-back { position: absolute; left: 0; top: 0; background: none; border: none; color: var(--text-muted); font-size: 14px; font-weight: 600; padding: 4px 8px 4px 0; }
+    .wiz-back:hover { color: var(--accent-deep); }
+    .wiz-dots { display: flex; gap: 8px; }
+    /* Dots are buttons: VISITED steps (enabled) tap back; current + future stay
+       disabled — linear order forward, free return per NN/g wizard rules. */
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--panel); border: 1px solid var(--glass-border); padding: 0; }
+    .dot.active { background: var(--accent); border-color: var(--accent); }
+    .dot:not(:disabled) { cursor: pointer; }
+    .dot:not(:disabled):hover { transform: scale(1.4); }
+    .wiz-exit { font-size: 13.5px; font-weight: 500; color: var(--text-muted); text-decoration: none; }
+    .wiz-exit:hover { color: var(--accent-deep); }
+    .wiz-signin-hint { margin-top: 10px; text-align: center; font-size: 13px; color: var(--text-muted); }
+    .wiz-signin-hint a { color: var(--accent-deep); font-weight: 500; text-decoration: none; }
+    .wiz-signin-hint[hidden] { display: none; }
+    .wiz-step { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .wiz-step[hidden] { display: none; }
+    #step-look { flex: none; }
+    #step-look .step-scroll { flex: none; overflow: visible; margin-bottom: 0; }
+    .wiz-step h2 { font-size: 24px; margin-bottom: 2px; }
+    .step-sub { color: var(--text-muted); font-size: 14px; margin-bottom: 14px; }
+    .step-scroll { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 12px; }
+    .wiz-nav { margin-top: 12px; }
+    .wiz-nav [hidden] { display: none; }
+    /* Add-payment chips: official button fills (brand.md exemption). */
+    .add-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .add-pay-btn { display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; font-weight: 800; font-size: 15px; padding: 14px; border-radius: 12px; border: none; cursor: pointer; }
+    .add-pay-btn.pay-paypal { background: #FFC439; color: #142C8E; }
+    .add-pay-btn.pay-venmo { background: #008CFF; color: #ffffff; }
+    .add-pay-btn.pay-stripe { background: #635BFF; color: #ffffff; }
+    .add-pay-btn.pay-cashapp { background: #00D632; color: #000000; }
+    .add-pay-btn.pay-cashapp svg { width: 18px; height: 18px; }
+    :global(.pay-row-brand) { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); margin: 0 0 6px; }
+    /* The QR is the artifact being bought — it takes the step's flexible slot;
+       the summary + plans + priced CTA always fit beneath it. */
+    .qr-slot { flex: none; height: min(22dvh, 180px); display: flex; justify-content: center; margin-bottom: 10px; }
+    .qr-slot img { height: 100%; width: auto; background: #ffffff; border-radius: 14px; padding: 8px; box-sizing: border-box; }
+    /* Steps re-hide/show; replaying the staggered list fade each time reads
+       as rows ghosting in and out — rows render solid inside the wizard. */
+    .wiz .link-item { animation: none; }
+    #step-publish .booth-url { text-align: center; font-weight: 700; color: var(--accent-deep); margin-bottom: 8px; font-size: 15px; }
+    #step-publish .plan-select { margin: 0 0 10px; }
+    #step-publish .consent-note { font-size: 11px; margin-bottom: 10px; }
+    #step-publish .step-sub { margin-bottom: 8px; }
+
+    /* ---- "Your look" (plan-feat-look-step.md DESIGN PIVOT) — hero-first: the
+       step's own compact hero (not the desktop aside) IS the preview, pills below
+       it swap the look instantly. No thumbnail tile grid. Sizing stays the
+       existing .qr-slot poster-mode budget (height: min(22dvh,180px)) rather than
+       the ~230px used on /oneshot and the dashboard — the wizard's page-never-
+       scrolls constraint governs here, same as step-publish's identical slot. */
+    .look-hero-slot { margin-bottom: 6px; position: relative; }
+    #step-look .scan-badge { text-align: center; margin-bottom: 4px; }
+    .scan-badge { font-size: 13px; font-weight: 700; color: var(--success); }
+    .scan-badge[hidden] { display: none; }
+    .scan-badge::before { content: "✓ "; }
+    .scan-badge.bad { color: var(--danger); }
+    .scan-badge.bad::before { content: "✗ "; }
+    .scan-badge.busy { color: var(--text-muted); }
+    .scan-badge.busy::before { content: ""; }
+    .look-caption { text-align: center; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+    .looks {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      width: min(100%, 360px); margin: 0 auto 4px;
+    }
+    .lk {
+      background: var(--glass-bg); border: 1.5px solid var(--glass-border); border-radius: 99px;
+      padding: 9px 16px; font-size: 13.5px; font-weight: 600; color: var(--text-muted);
+      cursor: pointer; font-family: inherit;
+    }
+    .lk[hidden] { display: none; }
+    .lk.active { border-color: var(--accent); color: var(--text-main); box-shadow: 0 0 0 1px var(--accent); }
+    .change-logo-link {
+      display: flex; align-items: center; justify-content: center; min-height: 44px;
+      margin: 6px auto 0; background: none; border: 1px solid var(--glass-border);
+      border-radius: 999px; padding: 0 16px; font-family: inherit; font-size: 12px;
+      font-weight: 500; color: var(--accent-deep); cursor: pointer;
+    }
+    .change-logo-link[hidden] { display: none; }
+    /* Optimistic "My logo" state (qr-logo-state.html): the picked file, centered
+       as a chip over the (dimmed) hero, until the real composite comes back. */
+    #look-hero-img.dim { opacity: 0.45; }
+    .look-hero-slot .logo-chip {
+      position: absolute; inset: 0; margin: auto; width: 44px; height: 44px;
+      background: #fff; border-radius: 10px; overflow: hidden; display: flex;
+      box-shadow: 0 0 0 4px #fff;
+    }
+    .logo-chip[hidden] { display: none; }
+    .logo-chip img { width: 100%; height: 100%; object-fit: contain; }
+    .disclosure-panel { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--glass-border); }
+    .disclosure-panel[hidden] { display: none; }
+    .presets { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .preset { width: 44px; height: 44px; border-radius: 8px; border: 1.5px solid var(--glass-border); cursor: pointer; padding: 0; }
+    .presets :global(.preset:hover) { transform: scale(1.1); }
+  </style>
+
+  <LogoTranscodeScript />
+  <script is:inline set:html={CONTACT_VALIDATION_CLIENT_SCRIPT}></script>
+  <script is:inline define:vars={{ iconPaths: BRAND_ICON_PATHS, PRESETS, PUBLIC_SITE_URL: env.PUBLIC_SITE_URL }}>
+    const $ = (id) => document.getElementById(id);
+    // Link/payment/contact blocks share the existing ordered editor collection.
+    let links = [{ type: "link", title: "", url: "", handle: "" }];
+    // Wizard state: 0 WHO · 1 PAY · 2 FIND · 3 LOOK · 4 PUBLISH ("steps for doing" —
+    // docs/brand.md; each step is one phone screen, the page never scrolls).
+    let step = 0;
+    const STEP_IDS = ["step-who", "step-pay", "step-find", "step-look", "step-publish"];
+    const STEP_HASHES = ["#who", "#pay", "#find", "#look", "#publish"];
+
+    // Live brand identity (mirrors render.ts SOCIAL_BRANDS/PAY_BRANDS): stripe +
+    // mark per row, re-detected from the url host as the vendor types.
+    const BRAND_HOSTS = { "instagram.com": ["#E4405F", "instagram"], "facebook.com": ["#1877F2", "facebook"], "tiktok.com": ["#d4d4da", "tiktok"], "youtube.com": ["#FF0000", "youtube"], "youtu.be": ["#FF0000", "youtube"], "x.com": ["#d4d4da", "x"], "twitter.com": ["#d4d4da", "x"] };
+    const PAY_COLORS = { paypal: ["#0070BA", "paypal"], venmo: ["#3D95CE", "venmo"], stripe: ["#635BFF", null], cashapp: ["#00D632", "cashapp"] };
+    function rowBrand(l) {
+      const t = l.type || "link";
+      if (t !== "link") return PAY_COLORS[t] || null;
+      try {
+        const host = new URL(l.url || "").hostname.toLowerCase();
+        for (const k in BRAND_HOSTS) if (host === k || host.endsWith("." + k)) return BRAND_HOSTS[k];
+      } catch {}
+      return null;
+    }
+    function decorateRow(el, l) {
+      if (!el || !l) return;
+      const b = rowBrand(l);
+      el.style.borderLeft = b ? "3px solid " + b[0] : "";
+      const slot = el.querySelector(".editor-row-icon");
+      if (!slot) return;
+      slot.style.color = b ? b[0] : "";
+      slot.innerHTML = b && b[1] && iconPaths[b[1]]
+        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${iconPaths[b[1]]}"/></svg>`
+        : "";
+    }
+
+    // Live page preview: the REAL renderer, debounced, in a phone frame. The
+    // vendor watches their page materialize as the founder types at the stand.
+    async function fetchPreviewHtml() {
+      const r = await fetch("/api/preview", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: $("name").value.trim() || "Your booth",
+          tagline: "",
+          links: links.map(toPayload).filter(Boolean),
+        }),
+      });
+      if (!r.ok) throw new Error("preview " + r.status);
+      return r.text();
+    }
+    let previewTimer;
+    let previewSeq = 0;
+    function refreshPreview() {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(async () => {
+        // Sequence guard: a SLOW earlier response must never overwrite a
+        // faster later one (debounce orders requests, not responses).
+        const seq = ++previewSeq;
+        try {
+          const html = await fetchPreviewHtml();
+          if (seq === previewSeq) $("livepreview").srcdoc = html;
+        } catch {}
+      }, 400);
+    }
+    let selectedPlan = "yearly";
+
+    const PAY_TYPES = ["paypal", "venmo", "stripe", "cashapp"];
+    const isPay = (t) => PAY_TYPES.includes(t);
+    const PAY_PREFIX = {
+      paypal: "paypal.me/",
+      venmo: "@",
+      stripe: "",
+      cashapp: "$",
+    };
+    const PAY_HINT = {
+      paypal: "your-name",
+      venmo: "your-venmo",
+      stripe: "https://buy.stripe.com/...",
+      cashapp: "cashtag",
+    };
+    const PAY_NAMES = {
+      paypal: "PayPal",
+      venmo: "Venmo",
+      stripe: "Stripe Payment Link",
+      cashapp: "Cash App",
+    };
+    const escAttr = (s) => (s || "").replace(/"/g, "&quot;");
+
+    // Editor row -> API payload (or null to drop an empty row). Payment blocks send
+    // {type,handle}; the server validates the handle and rejects bad ones.
+    function toPayload(l) {
+      const type = l.type || "link";
+      if (type === "contact") {
+        return {
+          type,
+          name: (l.name || "").trim(),
+          phone: (l.phone || "").trim(),
+          email: (l.email || "").trim(),
+          website: (l.website || "").trim(),
+        };
+      }
+      if (type === "link") {
+        return (l.title && l.title.trim() && l.url && l.url.trim())
+          ? { title: l.title.trim(), url: l.url.trim() } : null;
+      }
+      return (l.handle && l.handle.trim()) ? { type, handle: l.handle.trim() } : null;
+    }
+
+    document.querySelectorAll(".plan").forEach((b) => {
+      b.onclick = () => {
+        selectedPlan = b.dataset.plan;
+        document.querySelectorAll(".plan").forEach((x) => x.classList.toggle("active", x === b));
+      };
+    });
+
+    function renderLinks() {
+      const payC = $("pay-container");
+      const findC = $("links-container");
+      payC.innerHTML = "";
+      findC.innerHTML = "";
+      // Rows render into their own STEP (pay / find); each keeps its ORIGINAL
+      // index in data-i so input/move/remove handlers stay index-stable.
+      const payIdx = [...links.keys()].filter((i) => isPay(links[i].type));
+      const findIdx = [...links.keys()].filter((i) => !isPay(links[i].type));
+
+      const rowShell = (i, pos, inner) => {
+        const item = document.createElement("div");
+        item.className = "link-item fade-in";
+        if (links[i].type === "contact") item.classList.add("contact-card");
+        item.style.animationDelay = `${pos * 0.05}s`;
+        item.innerHTML = `
+          <div class="row-controls">
+            <span class="editor-row-icon" aria-hidden="true"></span>
+            <button class="move-link" data-index="${i}" data-d="-1" aria-label="Move up"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg></button>
+            <button class="move-link" data-index="${i}" data-d="1" aria-label="Move down"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+            <button class="remove-link" data-index="${i}" aria-label="Remove"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+          </div>${inner}`;
+        return item;
+      };
+
+      payIdx.forEach((i, pos) => {
+        const l = links[i];
+        const input = l.type === "stripe"
+          ? `<input
+              value="${escAttr(l.handle)}"
+              data-i="${i}"
+              data-k="handle"
+              data-pay-type="stripe"
+              class="link-input handle-input"
+              type="url"
+              inputmode="url"
+              autocapitalize="off"
+              spellcheck="false"
+              pattern="https://buy[.]stripe[.]com/[A-Za-z0-9_\\-]+"
+              placeholder="https://buy.stripe.com/..."
+              aria-label="Stripe Payment Link"
+              aria-describedby="stripe-help-${i} stripe-error-${i}"
+            />
+            <p id="stripe-help-${i}" class="pay-row-help">
+              Use a link where customers choose the amount.
+            </p>
+            <p id="stripe-error-${i}" class="status-msg error pay-link-error" hidden>
+              Paste a valid https://buy.stripe.com Payment Link.
+            </p>`
+          : `<div class="handle-input-wrapper">
+              <span class="handle-prefix">${PAY_PREFIX[l.type] ?? ""}</span>
+              <input value="${escAttr(l.handle)}" data-i="${i}" data-k="handle" class="link-input handle-input" placeholder="${PAY_HINT[l.type] ?? ""}"/>
+            </div>`;
+        const item = rowShell(i, pos, `
+          <p class="pay-row-brand">${PAY_NAMES[l.type] ?? l.type}</p>
+          <div class="input-group" style="margin-bottom: 0;">
+            ${input}
+          </div>`);
+        payC.appendChild(item);
+        decorateRow(item, l);
+      });
+
+      findIdx.forEach((i, pos) => {
+        const l = links[i];
+        const fields = l.type === "contact"
+          ? `<p class="contact-card-label">Business card</p>
+             <div class="input-group">
+               <label for="contact-name-${i}">Contact name</label>
+               <input id="contact-name-${i}" value="${escAttr(l.name)}" data-i="${i}" data-k="name" data-contact-field required maxlength="100" autocomplete="name"/>
+             </div>
+             <div class="input-group">
+               <label for="contact-phone-${i}">Phone</label>
+               <input id="contact-phone-${i}" value="${escAttr(l.phone)}" data-i="${i}" data-k="phone" data-contact-field type="tel" inputmode="tel" maxlength="30" pattern="(?=(?:[^0-9]*[0-9]){7})[0-9 +().-]{7,30}" autocomplete="tel"/>
+             </div>
+             <div class="input-group">
+               <label for="contact-email-${i}">Email</label>
+               <input id="contact-email-${i}" value="${escAttr(l.email)}" data-i="${i}" data-k="email" data-contact-field type="email" inputmode="email" maxlength="254" autocomplete="email"/>
+             </div>
+             <div class="input-group">
+               <label for="contact-website-${i}">Website</label>
+               <input id="contact-website-${i}" value="${escAttr(l.website)}" data-i="${i}" data-k="website" data-contact-field type="url" inputmode="url" maxlength="2048" pattern="https?://.+" autocomplete="url"/>
+             </div>
+             <p id="contact-error-${i}" class="contact-error" role="alert" hidden></p>`
+          : `<div class="input-group" style="margin-bottom: 0;">
+               <input value="${escAttr(l.title)}" data-i="${i}" data-k="title" class="link-input" placeholder="Link title (e.g. Website)"/>
+             </div>
+             <div class="input-group" style="margin-bottom: 0; margin-top: 12px;">
+               <input value="${escAttr(l.url)}" data-i="${i}" data-k="url" class="link-input" placeholder="https://..."/>
+             </div>`;
+        const item = rowShell(i, pos, fields);
+        findC.appendChild(item);
+        decorateRow(item, l);
+      });
+
+      document.querySelectorAll("#pay-container input, #links-container input").forEach((inp) => {
+        inp.addEventListener("input", (e) => {
+          const t = e.target;
+          links[t.dataset.i][t.dataset.k] = t.value;
+          // Live brand identity: typing instagram.com turns the row Instagram.
+          if (t.dataset.k === "url") decorateRow(t.closest(".link-item"), links[t.dataset.i]);
+          if (t.dataset.payType === "stripe") syncStripeValidity(t);
+          const card = t.closest(".contact-card");
+          if (card && !card.querySelector(".contact-error").hidden) syncContactValidity(card);
+          refreshPreview();
+        });
+      });
+
+      // Order is semantic (first find link = the page's main button): chevrons
+      // swap with the neighbor INSIDE the row's own step.
+      document.querySelectorAll(".move-link").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const idx = parseInt(e.currentTarget.dataset.index);
+          const group = isPay(links[idx].type) ? payIdx : findIdx;
+          const pos = group.indexOf(idx);
+          const target = group[pos + parseInt(e.currentTarget.dataset.d)];
+          if (target === undefined) return;
+          [links[idx], links[target]] = [links[target], links[idx]];
+          renderLinks();
+          refreshPreview();
+        });
+      });
+
+      document.querySelectorAll(".remove-link").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          // currentTarget, not target: the button contains an SVG, so
+          // e.target can be a child node with no dataset.
+          const idx = parseInt(e.currentTarget.dataset.index);
+          links.splice(idx, 1);
+          renderLinks();
+          refreshPreview();
+        });
+      });
+
+      syncAddControls();
+    }
+
+    function syncContactValidity(row, focus = false) {
+      const first = row.querySelector("[data-contact-field]");
+      const validated = globalThis.StallCodeContactValidation.validate(links[first.dataset.i]);
+      const problem = validated.ok ? null : [validated.field, validated.error];
+      const error = row.querySelector(".contact-error");
+      row.querySelectorAll("[data-contact-field]").forEach((input) => {
+        const invalid = Boolean(problem && input.dataset.k === problem[0]);
+        input.setAttribute("aria-invalid", String(invalid));
+        if (invalid) input.setAttribute("aria-describedby", error.id);
+        else input.removeAttribute("aria-describedby");
+      });
+      error.hidden = !problem;
+      error.textContent = problem ? problem[1] : "";
+      if (focus && problem) row.querySelector(`[data-k="${problem[0]}"]`).focus();
+      return !problem;
+    }
+
+    function contactRowsAreValid(focus = true) {
+      const cards = [...document.querySelectorAll(".contact-card")];
+      const invalid = cards.filter((card) => !syncContactValidity(card));
+      if (focus && invalid[0]) syncContactValidity(invalid[0], true);
+      return invalid.length === 0;
+    }
+
+    function syncAddControls() {
+      const atCap = links.length >= 10;
+      const hasContact = links.some((l) => l.type === "contact");
+      $("addlink").disabled = atCap;
+      $("addlink").textContent = atCap ? "Max 10 links" : "+ Add Link";
+      $("addcontact").hidden = hasContact;
+      $("addcontact").disabled = atCap;
+      document.querySelectorAll(".add-pay-btn").forEach((button) => { button.disabled = atCap; });
+    }
+
+    function syncStripeValidity(input) {
+      const value = input.value.trim();
+      const testMode = value.startsWith("https://buy.stripe.com/test_");
+      const invalid = Boolean(value) && (!input.checkValidity() || testMode);
+      input.setAttribute("aria-invalid", String(invalid));
+      const error = input.closest(".link-item").querySelector(".pay-link-error");
+      error.textContent = testMode
+        ? "That is a Stripe test link — switch your Stripe dashboard out of test mode and copy the live link."
+        : "Paste a valid https://buy.stripe.com Payment Link.";
+      error.hidden = !invalid;
+      return !invalid;
+    }
+
+    function stripeRowsAreValid() {
+      const inputs = [...document.querySelectorAll(
+        '#pay-container input[data-pay-type="stripe"]',
+      )];
+      const invalid = inputs.filter((input) => !syncStripeValidity(input));
+      invalid[0]?.focus();
+      return invalid.length === 0;
+    }
+
+    function syncPreviewVisibility() {
+      const hidden = !$("name").value.trim();
+      $("preview-title").hidden = hidden;
+      $("phone-preview").hidden = hidden;
+    }
+
+    $("name").addEventListener("input", () => {
+      syncPreviewVisibility();
+      refreshPreview();
+    });
+
+    $("addlink").onclick = () => {
+      if (links.length >= 10) return;
+      links.push({ type: "link", title: "", url: "", handle: "" });
+      renderLinks();
+    };
+
+    $("addcontact").onclick = () => {
+      if (links.length >= 10 || links.some((l) => l.type === "contact")) return;
+      links.push({ type: "contact", name: "", phone: "", email: "", website: "" });
+      renderLinks();
+      refreshPreview();
+    };
+
+    document.querySelectorAll(".add-pay-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (links.length >= 10) return;
+        links.push({ type: b.dataset.type, title: "", url: "", handle: "" });
+        renderLinks();
+        refreshPreview();
+      });
+    });
+
+    // ---- "Your look" (plan-feat-look-step.md Task 5) — ported from oneshot.astro's
+    // Task 4 look step: same tiles/hero/badge/progressive-disclosure behavior,
+    // targeting the BOOTH'S OWN printed url instead of an arbitrary buyer url. This
+    // payload is what gets QR-encoded and (via /api/publish) persisted forever, so
+    // it must be the booth's REAL public url for whatever env is actually running —
+    // PUBLIC_SITE_URL from the server (define:vars), never a hardcoded literal or
+    // location.origin is the same canonical origin used by printed booth URLs.
+    // The booth doesn't exist in D1 pre-publish, so every preview (tiles + hero +
+    // the publish step's #cf-qr) rides the same public, ungated /api/oneshot/qr
+    // preview endpoint the plan calls for — never a client-side mock render.
+    // Server is the law: the badge is UX only.
+    function boothUrl() { return PUBLIC_SITE_URL.replace(/\/$/, "") + "/" + $("slug").value.trim(); }
+
+    let look = "ink"; // ink | brand
+    let colorsDark = PRESETS[0][0], colorsLight = PRESETS[0][1];
+    let logoKey = null;
+    let uploading = false;
+    let brandNeedsVerification = false;
+    let lookOk = true;
+    let lookReqId = 0;
+
+    function lookQuery(name, size) {
+      const base = "/api/oneshot/qr?format=png&size=" + size + "&url=" + encodeURIComponent(boothUrl());
+      if (name === "brand" && logoKey) return base + "&logo_key=" + encodeURIComponent(logoKey);
+      return base + "&style=custom&dark=" + encodeURIComponent(colorsDark) + "&light=" + encodeURIComponent(colorsLight);
+    }
+
+    function updateLookCaption() {
+      $("look-caption").textContent = look === "brand"
+        ? (logoKey ? "Your logo is added." : "Choose a logo to continue.")
+        : "Choose an ink color.";
+    }
+
+    function updateLookTileClasses() {
+      for (const name of ["ink", "brand"]) {
+        const btn = $("look-lk-" + name);
+        const active = name === look;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      }
+      $("look-colors-panel").hidden = look !== "ink";
+      $("look-logo-change").hidden = look !== "brand" || uploading;
+      $("look-logo-change").textContent = logoKey ? "Change logo" : "Choose logo";
+      updateLookCaption();
+    }
+
+    function setLookBadge(ok, msg) {
+      lookOk = ok;
+      const b = $("look-scan-badge");
+      b.hidden = false;
+      b.classList.remove("busy");
+      b.textContent = msg;
+      b.classList.toggle("bad", !ok);
+      refreshNextButtonState();
+    }
+
+    // "My logo" optimistic state (qr-logo-state.html): a neutral, iconless line
+    // while the upload/verify round trip is in flight — doesn't touch lookOk.
+    function setLookBusy(msg) {
+      const b = $("look-scan-badge");
+      b.hidden = false;
+      b.classList.remove("bad");
+      b.classList.add("busy");
+      b.textContent = msg;
+    }
+
+    async function refreshLookHero() {
+      if (!$("slug").value.trim()) return;
+      showPreview($("slug").value.trim()); // sidebar tracks the chosen look too
+      const reqId = ++lookReqId;
+
+      try {
+        const res = await fetch(lookQuery(look, 4));
+        if (reqId !== lookReqId) return; // superseded by a newer request
+        if (res.status === 429) {
+          setLookBusy("Too many previews right now — wait a moment and try again.");
+          return;
+        }
+        if (!res.ok) {
+          const msg = await res.text();
+          setLookBadge(false, msg || "Won't scan.");
+          return;
+        }
+        const blob = await res.blob();
+        if (reqId !== lookReqId) return;
+        const hero = $("look-hero-img");
+        replaceHeroBlob(hero, blob);
+        hero.classList.remove("dim");
+        setLookBadge(true, "Verified scannable");
+      } catch {
+        if (reqId === lookReqId) setLookBadge(false, "Network error — try again.");
+      }
+    }
+
+    async function verifyBrandLook() {
+      if (!logoKey || uploading) return;
+      brandNeedsVerification = true;
+      uploading = true;
+      lookOk = false;
+      setLookBusy("Verifying your logo…");
+      updateLookTileClasses();
+      refreshNextButtonState();
+      await refreshLookHero();
+      uploading = false;
+      brandNeedsVerification = !lookOk;
+      updateLookTileClasses();
+      refreshNextButtonState();
+    }
+
+    function lookIsInvalid() {
+      return uploading || !lookOk ||
+        (look === "brand" && (!logoKey || brandNeedsVerification));
+    }
+
+    // Look gates Next; Publish independently gates its own CTA. Reset hidden
+    // controls too so a disabled state never leaks into an unrelated step.
+    function refreshNextButtonState() {
+      const invalid = lookIsInvalid();
+      $("wiz-next").disabled = step === 3 && invalid;
+      $("publish").disabled = step === 4 && invalid;
+    }
+
+    function selectLook(name) {
+      look = name;
+      updateLookTileClasses();
+      if (look === "brand" && !logoKey) {
+        const b = $("look-scan-badge");
+        b.hidden = true;
+        b.classList.remove("bad", "busy");
+        b.textContent = "";
+      } else if (look === "brand" && brandNeedsVerification) {
+        verifyBrandLook();
+      } else {
+        refreshLookHero();
+      }
+      refreshNextButtonState();
+    }
+
+    $("look-lk-ink").addEventListener("click", () => selectLook("ink"));
+    $("look-lk-brand").addEventListener("click", () => selectLook("brand"));
+    $("look-logo-change").addEventListener("click", () => {
+      $("look-logo-file").value = "";
+      $("look-logo-file").click();
+    });
+    $("look-logo-file").addEventListener("cancel", () => {
+      if (look === "brand" && !logoKey) selectLook("ink");
+    });
+
+    const lookPresetsEl = $("look-presets");
+    for (const [d, l, name] of PRESETS) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "preset";
+      chip.setAttribute("aria-label", "Use " + name + " ink");
+      // Astro's scoped CSS never reaches an element created via
+      // document.createElement (oneshot.astro Task 4 finding) — set the box
+      // model inline instead of relying on the scoped .preset rule.
+      chip.style.cssText = "width:44px;height:44px;border-radius:8px;border:1.5px solid var(--glass-border);cursor:pointer;padding:0;background:" + d;
+      chip.title = d + " on " + l;
+      chip.addEventListener("click", () => {
+        colorsDark = d; colorsLight = l;
+        selectLook("ink");
+      });
+      lookPresetsEl.appendChild(chip);
+    }
+
+    // ---- My logo: shared client helper transcodes any image to bounded PNG. ----
+    $("look-logo-file").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      // The look active BEFORE this attempt — reverted to on any failure, so the
+      // hero never shows a broken state (qr-logo-state.html contract).
+      const revertTo = look === "brand" && !logoKey ? "ink" : look;
+      uploading = true;
+      lookReqId++; // supersede an in-flight Ink render so it cannot erase upload status
+      $("look-hero-img").classList.add("dim");
+      setLookBusy("Adding your logo…");
+      refreshNextButtonState();
+
+      // Instant preview of what they picked — a data: URL (zero CSP/revoke
+      // dependencies), as a centered chip over the dimmed hero, shown before
+      // transcode/upload even start (founder catch 2026-07-19).
+      const reader = new FileReader();
+      reader.onload = () => {
+        $("look-logo-chip-img").src = String(reader.result);
+        $("look-logo-chip").hidden = false;
+      };
+      reader.readAsDataURL(file);
+
+      function revert(msg) {
+        uploading = false;
+        look = revertTo;
+        updateLookTileClasses();
+        $("look-hero-img").classList.remove("dim");
+        $("look-logo-chip").hidden = true;
+        // lookOk is intentionally left untouched: it still reflects revertTo's
+        // real validity from before this attempt — Next stays gated on the QR
+        // that will actually publish, not on this failed logo attempt.
+        const b = $("look-scan-badge");
+        b.classList.remove("busy");
+        b.classList.add("bad");
+        b.textContent = msg;
+        refreshNextButtonState();
+      }
+
+      // Split the failure modes honestly: a bad file is not a network error.
+      let png;
+      try {
+        png = await transcodeToPng(file, MAX_LOGO_DIM);
+      } catch {
+        revert("Couldn't read that image — try a different file.");
+        return;
+      }
+      try {
+        const r = await fetch("/api/oneshot/logo", { method: "POST", headers: { "content-type": "image/png" }, body: png });
+        const j = await r.json().catch(() => null);
+        if (r.ok && j && j.key) {
+          logoKey = j.key;
+          look = "brand";
+          $("look-logo-chip").hidden = true;
+          uploading = false;
+          brandNeedsVerification = true;
+          await verifyBrandLook(); // swaps the hero only after the logo-key QR verifies
+        } else {
+          revert(r.status === 429
+            ? "Too many uploads — wait a bit and try again."
+            : (j && j.error) || "Couldn't use that image — try another.");
+        }
+      } catch {
+        revert("Network error — try again.");
+      }
+    });
+
+    function enterLook() {
+      if (look === "brand" && !logoKey) return;
+      if (look === "brand" && brandNeedsVerification) {
+        verifyBrandLook();
+        return;
+      }
+      refreshLookHero();
+    }
+
+    function showPreview(slug) {
+      if (!slug) {
+        $("qrpreview").innerHTML = '<span class="placeholder-text">Enter a URL to generate QR</span>';
+        $("qrpreview").className = "qr-placeholder";
+        return;
+      }
+      // Render via the public oneshot endpoint — the booth doesn't exist yet, so
+      // /api/qr?slug= 404s here (long-standing broken-image bug, founder catch
+      // 2026-07-19). lookQuery also keeps the sidebar in the chosen look. On any
+      // render failure fall back to the placeholder, never a broken glyph.
+      $("qrpreview").className = "";
+      const img = document.createElement("img");
+      img.alt = "QR preview";
+      img.width = 168;
+      img.height = 168;
+      img.src = lookQuery(look, 4);
+      img.onerror = () => showPreview("");
+      $("qrpreview").innerHTML = "";
+      $("qrpreview").appendChild(img);
+    }
+
+    let slugTimer;
+    $("slug").addEventListener("input", () => {
+      const val = $("slug").value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      $("slug").value = val;
+
+      clearTimeout(slugTimer);
+      const msgEl = $("slugmsg");
+
+      if (!val) {
+        msgEl.textContent = "";
+        msgEl.className = "status-msg";
+        showPreview("");
+        return;
+      }
+
+      msgEl.textContent = "Checking...";
+      msgEl.className = "status-msg";
+
+      slugTimer = setTimeout(async () => {
+        showPreview(val);
+        try {
+          const r = await fetch("/api/availability?slug=" + encodeURIComponent(val));
+          const j = await r.json();
+          if (j.available) {
+            msgEl.textContent = "✓ available";
+            msgEl.className = "status-msg";
+          } else {
+            msgEl.textContent = j.reason || "unavailable";
+            msgEl.className = "status-msg error";
+          }
+        } catch (e) {
+          msgEl.textContent = "";
+        }
+      }, 500);
+    });
+
+    // ---- Wizard machine. The PUBLISH step IS the see-before-you-pay moment
+    // (it replaces the old confirm modal): the REAL rendered page, fetched
+    // FRESH on step entry — never the debounced (possibly stale) live preview.
+    function saveDraft() {
+      try {
+        sessionStorage.setItem("stallcode_draft", JSON.stringify({
+          slug: $("slug").value.trim(), name: $("name").value.trim(),
+          links, plan: selectedPlan, step,
+          // "Your look" (Task 5): a canceled-checkout return must rehydrate the
+          // SAME look, not silently reset to Ink.
+          look, colorsDark, colorsLight, logoKey,
+        }));
+      } catch (e) { /* private mode / quota — non-fatal */ }
+    }
+
+    function priceLabel() {
+      return selectedPlan === "yearly"
+        ? "Looks right — publish for $50/yr"
+        : "Looks right — publish for $4.99/mo";
+    }
+
+    function setStep(n, push = true) {
+      step = Math.max(0, Math.min(4, n));
+      STEP_IDS.forEach((id, i) => { $(id).hidden = i !== step; });
+      document.querySelectorAll(".wiz-dots .dot").forEach((d, i) => {
+        d.classList.toggle("active", i <= step);
+        d.disabled = i >= step; // visited dots tap back; no jumping ahead
+      });
+      $("wiz-back").hidden = step === 0;
+      $("wiz-next").hidden = step === 4; // the priced publish button is the CTA there
+      $("wiz-signin-hint").hidden = step !== 0; // wrong-door rescue, step 1 only
+      const hideDuplicateQr = step === 3 || step === 4;
+      document.querySelector(".builder-grid").classList.toggle("compact-step", step === 0 || hideDuplicateQr);
+      $("preview-qr-title").hidden = hideDuplicateQr;
+      $("preview-qr-wrapper").hidden = hideDuplicateQr;
+      if (look === "brand" && logoKey && brandNeedsVerification) verifyBrandLook();
+      if (step === 3) enterLook();
+      if (step === 4) enterPublish();
+      // Next stays enabled elsewhere; only the look step can disable it (an
+      // unscannable in-progress custom pair/logo blocks advancing to Publish).
+      refreshNextButtonState();
+      if (push) history.pushState(null, "", STEP_HASHES[step]);
+      saveDraft();
+    }
+
+    // Browser back/forward walks the steps (mobile users WILL press back).
+    window.addEventListener("popstate", () => {
+      const i = STEP_HASHES.indexOf(location.hash);
+      if (i >= 0 && i !== step) setStep(i, false);
+    });
+
+    $("wiz-back").onclick = () => setStep(step - 1);
+
+    document.querySelectorAll(".wiz-dots .dot").forEach((d, i) => {
+      d.onclick = () => { if (i < step) setStep(i); };
+    });
+
+    // Advancing from WHO gates on a FRESH availability check — the red "taken"
+    // message alone never blocked progress, so a taken slug used to sail
+    // through to a server 409.
+    $("wiz-next").onclick = async () => {
+      $("err").textContent = "";
+      if (step === 0) {
+        const slug = $("slug").value.trim();
+        const name = $("name").value.trim();
+        const msgEl = $("slugmsg");
+        if (!slug || !name) {
+          msgEl.textContent = !slug ? "Pick your URL to continue." : "Add your business name to continue.";
+          msgEl.className = "status-msg error";
+          return;
+        }
+        const btn = $("wiz-next");
+        const label = btn.textContent;
+        btn.textContent = "Checking…";
+        btn.disabled = true;
+        try {
+          const a = await fetch("/api/availability?slug=" + encodeURIComponent(slug));
+          const aj = await a.json();
+          if (!aj.available) {
+            msgEl.textContent = aj.reason || "That URL is taken — pick another.";
+            msgEl.className = "status-msg error";
+            return;
+          }
+          msgEl.textContent = "✓ available";
+          msgEl.className = "status-msg";
+        } catch (e) {
+          msgEl.textContent = "Couldn't check that URL — try again.";
+          msgEl.className = "status-msg error";
+          return;
+        } finally {
+          btn.textContent = label;
+          btn.disabled = false;
+        }
+      }
+      if (step === 1 && !stripeRowsAreValid()) return;
+      if (step === 2 && !contactRowsAreValid()) return;
+      setStep(step + 1);
+    };
+
+    function enterPublish() {
+      const slug = $("slug").value.trim();
+      $("cf-url").textContent = "stallco.de/" + slug;
+      showPreview(slug);
+      $("publish").textContent = priceLabel();
+      // The selected look, rendered exactly the way it will publish (the booth
+      // doesn't exist in D1 yet, so this rides the same ungated preview endpoint
+      // the look step's own hero uses — never a client-side mock render).
+      $("cf-qr").src = lookQuery(look, 4);
+    }
+
+    // Switching plan on the publish step retitles the priced CTA.
+    document.querySelectorAll(".plan").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (step === 4) $("publish").textContent = priceLabel();
+      });
+    });
+
+    $("publish").onclick = async () => {
+      if (lookIsInvalid()) {
+        refreshNextButtonState();
+        return;
+      }
+      if (!stripeRowsAreValid()) {
+        setStep(1);
+        return;
+      }
+      if (!contactRowsAreValid(false)) {
+        setStep(2);
+        contactRowsAreValid(true);
+        return;
+      }
+      const errEl = $("err");
+      errEl.textContent = "";
+      const slug = $("slug").value.trim();
+      const name = $("name").value.trim();
+      const validLinks = links.map(toPayload).filter(Boolean);
+
+      const btn = $("publish");
+      const originalText = btn.textContent;
+      btn.textContent = "Publishing...";
+      btn.disabled = true;
+      btn.style.opacity = "0.7";
+      const restore = () => {
+        btn.textContent = originalText;
+        btn.disabled = false;
+        btn.style.opacity = "1";
+      };
+
+      try {
+        // Re-checked at the moment of truth — the slug can be taken between steps.
+        const a = await fetch("/api/availability?slug=" + encodeURIComponent(slug));
+        const aj = await a.json();
+        if (!aj.available) {
+          errEl.textContent = aj.reason || "That URL is taken — go back and pick another.";
+          restore();
+          return;
+        }
+        const snapshot = { name, avatarUrl: null, links: validLinks };
+        // "Your look" (Task 5): rides the publish payload — /api/publish gates it
+        // with the SAME founder-invariant check checkout.ts uses, refusing before
+        // a slug is ever held or a Stripe session minted.
+        if (look === "brand" && logoKey) snapshot.qrLogoKey = logoKey;
+        else { snapshot.qrDark = colorsDark; snapshot.qrLight = colorsLight; }
+        const r = await fetch("/api/publish", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ slug, snapshot, plan: selectedPlan }),
+        });
+        const j = await r.json();
+        if (r.ok && j.checkoutUrl) {
+          // Persist the draft before leaving for Stripe so a cancel/back-arrow
+          // return to /new rehydrates the wizard instead of a blank form.
+          saveDraft();
+          window.location = j.checkoutUrl;
+        } else {
+          errEl.textContent = j.error || "Something went wrong.";
+          restore();
+        }
+      } catch (e) {
+        errEl.textContent = "Network error. Please try again.";
+        restore();
+      }
+    };
+
+    // On a canceled-checkout return: release the reservation (frees the buyer's
+    // OWN slug immediately instead of a 31-min "already taken"), banner, rehydrate
+    // the draft — and land the vendor ON the publish step, one tap from retry.
+    function restoreOnLoad() {
+      const params = new URLSearchParams(location.search);
+      let canceled = false;
+      if (params.get("canceled") === "1") {
+        canceled = true;
+        const ht = params.get("ht");
+        if (ht) {
+          fetch("/api/publish/cancel", {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ ht }),
+          }).catch(() => {}); // fire-and-forget
+        }
+        const banner = $("canceled-banner");
+        if (banner) banner.hidden = false;
+      }
+
+      let savedStep = 0;
+      try {
+        const raw = sessionStorage.getItem("stallcode_draft");
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d && typeof d === "object") {
+            if (typeof d.slug === "string") $("slug").value = d.slug;
+            if (typeof d.name === "string") $("name").value = d.name;
+            if (Array.isArray(d.links) && d.links.length) links = d.links;
+            if (d.plan === "monthly" || d.plan === "yearly") {
+              selectedPlan = d.plan;
+              document.querySelectorAll(".plan").forEach((x) => x.classList.toggle("active", x.dataset.plan === selectedPlan));
+            }
+            // "Your look" (Task 5): rehydrate so a canceled-checkout return (or a
+            // plain refresh) shows the SAME look, not a silent reset to Ink.
+            if (typeof d.colorsDark === "string") colorsDark = d.colorsDark;
+            if (typeof d.colorsLight === "string") colorsLight = d.colorsLight;
+            if (typeof d.logoKey === "string") logoKey = d.logoKey;
+            // Old drafts exposed renderer mechanisms as separate modes. Preserve
+            // only the customer intent: a verified saved logo is My brand;
+            // everything else is Ink with its saved color pair.
+            look = logoKey && (d.look === "brand" || d.look === "logo") ? "brand" : "ink";
+            if (look === "brand") {
+              brandNeedsVerification = true;
+              lookOk = false;
+            }
+            // The logo chip overlay is only for the transient optimistic-upload
+            // moment (qr-logo-state.html) — a restored logoKey re-renders as the
+            // real composite via enterLook()'s refreshLookHero(), not a chip.
+            updateLookTileClasses();
+            if (Number.isInteger(d.step)) savedStep = d.step;
+            if (d.slug && look !== "brand") showPreview(d.slug);
+          }
+        }
+      } catch (e) { /* malformed draft — ignore */ }
+
+      // A refresh resumes the saved step; a canceled checkout goes straight
+      // back to PUBLISH. Anything past WHO requires slug+name to exist.
+      const target = canceled ? 4 : savedStep;
+      const canAdvance = $("slug").value.trim() && $("name").value.trim();
+      setStep(canAdvance ? target : 0, false);
+    }
+
+    // Initial render: restore first (may swap in the draft links), then render.
+    restoreOnLoad();
+    syncPreviewVisibility();
+    if ($("name").value.trim()) refreshPreview();
+    renderLinks();
+  </script>
+</Layout>

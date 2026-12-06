@@ -1,0 +1,118 @@
+---
+export const prerender = true;
+import Layout from "../../layouts/Layout.astro";
+
+const updated = "July 6, 2026";
+
+const faq = [
+  {
+    q: "What's a good Linktree alternative for market and craft-fair vendors?",
+    a: "StallCode is built for physical stalls rather than Instagram bios: it gives you one printable QR sign for your table, no platform branding on your page, and a flat $4.99/month (or $50/year) with no commission on your sales. Linktree is excellent for online creators, but it has no print or booth story.",
+  },
+  {
+    q: "Does Linktree put its own branding on my page?",
+    a: "On the free tier, yes — a Linktree logo and 'Join Linktree' prompt appear on your page, and removing it requires a paid plan. StallCode pages don't carry a StallCode logo on your public booth page.",
+  },
+  {
+    q: "How much does Linktree cost compared to StallCode?",
+    a: "As of July 2026, Linktree's Pro plan is $15/month ($12/month billed annually) and its commerce features take a 9% cut of sales. StallCode is a flat $4.99/month or $50/year with no per-sale commission. Check Linktree's pricing page for current numbers.",
+  },
+  {
+    q: "Can I still use Linktree if I sell online too?",
+    a: "Absolutely — if most of your business is an online audience you monetize through an Instagram or TikTok bio, Linktree's ecosystem is the stronger fit. StallCode is the better pick when your sales happen at a physical table and you want a printable, updatable QR sign.",
+  },
+];
+
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+---
+
+<Layout
+  title="The Linktree Alternative Built for Market Vendors | StallCode"
+  description="Linktree is built for Instagram bios. StallCode is built for tables — a printable QR sign, no platform branding, $4.99/mo flat vs Linktree Pro $15/mo."
+>
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
+
+  <article class="guide">
+    <h1>Linktree is built for Instagram bios. StallCode is built for tables.</h1>
+    <p class="guide-meta">Last updated: {updated} · A StallCode guide</p>
+
+    <p class="lead">
+      If you sell at markets and craft fairs, the thing Linktree is missing is the <em>table</em>: a printable
+      QR sign for your booth, no platform branding on your page, and a flat price instead of a cut of your
+      sales. StallCode is the same idea as Linktree — one link for everything — but designed to be printed and
+      stood on a folding table.
+    </p>
+
+    <h2>What Linktree does well — and where it doesn't fit a stall</h2>
+    <p>
+      Linktree is genuinely good at what it was built for: a single link in an Instagram or TikTok bio that
+      fans tap. If your audience is online, it's a fine tool. The mismatch starts when your customers are
+      standing in front of you at a market:
+    </p>
+    <ul>
+      <li><strong>No print story.</strong> Linktree is a link you tap online. It doesn't hand you a laminated, scan-from-three-feet QR sign for a table.</li>
+      <li><strong>Branding on the free tier.</strong> Free Linktree pages show a Linktree logo and a "Join Linktree" prompt — your booth is advertising them.</li>
+      <li><strong>Priced for creators.</strong> As of July 2026, <a href="https://linktr.ee/s/pricing" rel="nofollow">Linktree Pro is $15/month</a> and its commerce features take a 9% cut of sales — a lot for a soap-maker doing $200 on a Saturday.</li>
+    </ul>
+
+    <h2>StallCode vs Linktree for a market stall</h2>
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr><th>&nbsp;</th><th class="is-us">StallCode</th><th>Linktree</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Printable QR sign for your booth</td><td class="is-us">Yes, print-ready PDF</td><td>Not built in</td></tr>
+          <tr><td>Platform branding on your page</td><td class="is-us">None</td><td>On the free tier</td></tr>
+          <tr><td>Price</td><td class="is-us">$4.99/mo or $50/yr</td><td>Free (branded) / Pro $15/mo</td></tr>
+          <tr><td>Commission on your sales</td><td class="is-us">None</td><td>9% on Pro commerce</td></tr>
+          <tr><td>Edit from your phone between markets</td><td class="is-us">Yes</td><td>Yes</td></tr>
+          <tr><td>Built for</td><td class="is-us">Physical stalls &amp; booths</td><td>Online creators</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Prices checked July 2026 against Linktree's own pricing page — figures move, so confirm at the link.</p>
+
+    <h2>When Linktree is still the better pick</h2>
+    <p>
+      Being honest beats being loud: if the heart of your business is an online audience you monetize through a
+      bio link — memberships, digital products, an engaged following — Linktree's ecosystem and integrations
+      will serve you better than StallCode. Use the right tool. StallCode wins specifically when the sale
+      happens at a table and you want one printed code that holds your payments, socials, and email signup, and
+      that you can change without reprinting.
+    </p>
+
+    <div class="cta-box glass-panel">
+      <h3>Made for the folding table</h3>
+      <p>One printable QR sign for your booth — payments, Instagram, and an email signup on a page you edit from your phone. $4.99/month, no branding, no commission.</p>
+      <a href="/new" class="btn btn-primary">Build my booth page →</a>
+    </div>
+
+    <section class="guide-faq">
+      <h2>Common questions</h2>
+      {faq.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </section>
+
+    <nav class="related-guides">
+      <h2>Related guides</h2>
+      <ul>
+        <li><a href="/guides/qr-code-for-craft-fair-booth">QR code for a craft-fair booth: what to link</a></li>
+        <li><a href="/guides/qr-code-menu-for-food-stand">QR code menu for a food stand or food truck</a></li>
+        <li><a href="/guides/cheap-dynamic-qr-code-no-subscription">Cheap dynamic QR code without a subscription</a></li>
+      </ul>
+    </nav>
+  </article>
+</Layout>

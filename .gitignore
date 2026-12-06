@@ -1,0 +1,18 @@
+# Node / Astro / Cloudflare
+node_modules/
+dist/
+.astro/
+.wrangler/
+.dev.vars
+.env
+
+# Agent scratch
+.remember/
+.superpowers/
+.claude/worktrees/
+
+# Playwright e2e
+/test-results/
+/playwright-report/
+/blob-report/
+/.playwright/

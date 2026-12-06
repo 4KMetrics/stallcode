@@ -1,0 +1,1944 @@
+---
+export const prerender = false;
+import Layout from '../../layouts/Layout.astro';
+import LogoTranscodeScript from '../../components/LogoTranscodeScript.astro';
+import { BRAND_ICON_PATHS } from '../../lib/brand-icons';
+import { CONTACT_VALIDATION_CLIENT_SCRIPT } from '../../lib/contact-validation';
+import { resolveSession, readSessionCookie } from "../../lib/auth";
+import { STYLES } from "../../lib/styles";
+import { env } from "cloudflare:workers";
+
+const raw = readSessionCookie(Astro.request);
+const session = raw ? await resolveSession(env, raw) : null;
+
+type PageRow = { id: string; slug: string; name: string; tagline: string; stripe_subscription_id: string | null; status: string; theme_accent: string | null; theme_bg: string | null; cancel_reason: string | null; expires_at: number; qr_style: string | null; qr_dark: string | null; qr_light: string | null; qr_logo_key: string | null };
+let pages: PageRow[] = [];
+let page: PageRow | null = null;
+// Payloads are {title,url} (links) or {type,handle} (payment blocks); passed to
+// the editor script as-is. See src/lib/render.ts BoothLink.
+let links: { type?: string; title?: string; url?: string; handle?: string; name?: string; phone?: string; email?: string; website?: string }[] = [];
+let totalScans = 0;
+if (session) {
+  // A vendor can own several booths (each its own subscription). Load them all —
+  // the old .first() left a second, live+billing booth invisible and unmanageable.
+  const boothRes = await env.DB.prepare("SELECT id, slug, name, tagline, stripe_subscription_id, status, theme_accent, theme_bg, cancel_reason, expires_at, qr_style, qr_dark, qr_light, qr_logo_key FROM booth_pages WHERE user_id=? ORDER BY (stripe_subscription_id IS NOT NULL) DESC, created_at DESC").bind(session.userId).all();
+  pages = boothRes.results as unknown as PageRow[];
+  // ?b picks which booth to edit. NEVER trust the param: honor it only when it's
+  // one this user actually owns; a foreign/bogus id silently shows their own
+  // default (subscribed/newest) booth instead of 403-ing them out of the app.
+  const requestedBooth = Astro.url.searchParams.get("b");
+  page = pages.find((p) => p.id === requestedBooth) ?? pages[0] ?? null;
+  if (page) {
+    const res = await env.DB.prepare("SELECT payload FROM link_blocks WHERE page_id=? ORDER BY position").bind(page.id).all();
+    links = (res.results as unknown as { payload: string }[]).map((r) => JSON.parse(r.payload));
+    // Aggregation rolls up only completed days, so count raw events from today's UTC
+    // midnight only — disjoint from scan_aggregates, no double-count (issue #64).
+    const todayStart = Math.floor(Date.now() / 86_400_000) * 86_400_000;
+    const agg = await env.DB.prepare("SELECT COALESCE(SUM(total_scans),0) AS t FROM scan_aggregates WHERE page_id=?").bind(page.id).first<{ t: number }>();
+    const raw = await env.DB.prepare("SELECT COUNT(*) AS c FROM scan_events WHERE page_id=? AND scanned_at >= ?").bind(page.id, todayStart).first<{ c: number }>();
+    totalScans = (agg?.t ?? 0) + (raw?.c ?? 0);
+  }
+}
+
+// Post-checkout states: /checkout/return sends ?welcome=1 (instant session, new
+// account) or ?claimed=pending (pre-existing email — must sign in via mailbox).
+// The 60 seconds after payment must confirm the charge worked, not look like a failure.
+const welcome = Astro.url.searchParams.get("welcome") === "1";
+const claimedPending = Astro.url.searchParams.get("claimed") === "pending";
+
+// A lapsed/canceled page (status flipped to 'read_only' by lifecycle/provision)
+// keeps rendering an editable-looking dashboard, but every Save 403s silently.
+// Surface it: frozen banner + disabled Save, QR downloads stay available.
+const frozen = !!page && page.status !== "active";
+
+// A vendor who scheduled a cancel: /api/cancel-subscription records cancel_reason
+// ='user' on the still-active page, so this survives reload (the old dashboard
+// re-showed the "Cancel" button after a refresh, reading as if the cancel failed).
+// cancel_reason is also set at actual lapse, but then status flips to read_only, so
+// the active-only guard keeps the two apart. Show the effective date = current
+// period end = expires_at minus the 7-day dunning grace provision.ts adds.
+// ponytail: mirror provision.RENEW_GRACE_MS by value — importing it pulls the
+// email/stripe module graph into the dashboard bundle for one constant.
+const RENEW_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+const cancelScheduled = !!page && page.status === "active" && page.cancel_reason === "user" && !!page.stripe_subscription_id;
+const cancelOnDate = cancelScheduled
+  ? new Date(page!.expires_at - RENEW_GRACE_MS).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+  : null;
+
+// "Your look" is included with every booth subscription.
+const hex = (rgb: readonly [number, number, number]) =>
+  '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('');
+const LOOK_PRESETS = STYLES.map((s) => [hex(s.dark), hex(s.light), s.name]);
+const initialLook: "ink" | "brand" = page?.qr_logo_key ? "brand" : "ink";
+
+// Cache-bust the vendor's OWN view immediately after a look save (review fix):
+// the SSR'd .qr-img/tile/download srcs are deterministic (slug-only), so a
+// plain reload re-requests the EXACT same URL — the vendor's own browser disk
+// cache (not just the edge cache the qr-look save endpoint best-effort purges)
+// can still serve the pre-save image. lookSave redirects to this page with
+// ?lookSaved=<ts> instead of a bare reload; only THAT one marked reload appends
+// a ?t= cache-buster to the QR image/download srcs below — a normal dashboard
+// visit never carries the param, so normal caching is untouched.
+const lookSavedRaw = Astro.url.searchParams.get("lookSaved");
+const cacheBust = lookSavedRaw && /^\d+$/.test(lookSavedRaw) ? lookSavedRaw : null;
+const bustQ = cacheBust ? `&t=${cacheBust}` : "";
+
+function escHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;");
+}
+---
+
+<Layout title="Dashboard | StallCode" account={!!(session && page)} signinLink={false}>
+  {session && page && (
+    <details class="account-menu" slot="account">
+      <summary aria-label="Account menu">
+        <span>Account</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </summary>
+      <div class="account-panel glass-panel">
+        {page.stripe_subscription_id && (
+          <button id="manageBilling" type="button" class="account-item">Manage billing</button>
+        )}
+        {page.stripe_subscription_id && !cancelScheduled && (
+          <button id="cancelSub" type="button" class="account-item account-item-danger">Cancel subscription</button>
+        )}
+        <form method="POST" action="/api/auth/logout" class="logout-form">
+          <button type="submit" class="account-item">Log out</button>
+        </form>
+      </div>
+    </details>
+  )}
+  <div class="dashboard-container fade-in">
+    {claimedPending && (
+      <div class="glass-panel payment-banner">
+        <strong>✓ Payment received — your page is being set up.</strong>
+        <p>We just emailed a sign-in link to the address you paid with. Open it to claim your page (or sign in below with that same email).</p>
+      </div>
+    )}
+    {welcome && session && (
+      <div class="glass-panel payment-banner">
+        <strong>✓ You're live!</strong>
+        <p>Your page is published and your subscription is active. Next step: download your QR below and print it for your booth.</p>
+      </div>
+    )}
+    {frozen && (
+      <div class="glass-panel frozen-banner">
+        <strong>Your page is frozen — renew to edit.</strong>
+        <p>Your QR keeps working and your page stays live. Renew your subscription (Manage billing, above) to edit your links again.</p>
+      </div>
+    )}
+
+    {!session && (
+      <div class="glass-panel signin-panel">
+        <section id="signin-email-step">
+          <h2 class="signin-h1">Sign in</h2>
+          <form id="otp-request" class="signin-form" novalidate>
+            <label class="signin-field-label" for="signin-email">Email</label>
+            <input id="signin-email" type="email" name="email" placeholder="you@example.com" autocomplete="email" required />
+            <button type="submit" class="btn btn-primary w-full">Email me a code</button>
+          </form>
+          <p class="consent-note signin-consent">By continuing you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy&nbsp;Policy</a>.</p>
+        </section>
+        <section id="signin-code-step" hidden>
+          <h2 class="signin-h1">Check your email</h2>
+          <p id="otp-verify-label" class="signin-sub"></p>
+          <form id="otp-verify" class="signin-form" novalidate>
+            <label class="signin-code-label" for="signin-code">Code</label>
+            <input id="signin-code" type="text" name="code" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code" />
+            <button type="submit" class="btn btn-primary w-full">Sign in</button>
+          </form>
+          <p class="signin-resend"><button type="button" id="otp-resend" class="signin-linklike">Resend code</button></p>
+        </section>
+        <p id="otp-msg" class="signin-status" role="status"></p>
+      </div>
+    )}
+
+    {session && !page && (
+      <div class="glass-panel text-center">
+        <h2>Setting up...</h2>
+        <p class="text-muted mt-4">Your page is being set up — refresh in a moment.</p>
+      </div>
+    )}
+
+    {session && page && (
+      <Fragment>
+        {pages.length > 1 && (
+          <nav class="booth-switcher glass-panel" aria-label="Your booths">
+            {pages.map((p) => (
+              <a href={`/app?b=${p.id}`} class:list={["booth-pill", { active: p.id === page?.id }]} aria-current={p.id === page?.id ? "page" : undefined}>
+                <span class="booth-pill-name">{p.name}</span>
+                <span class="booth-pill-slug">/{p.slug}</span>
+              </a>
+            ))}
+            <a href="/new" class="booth-pill booth-pill-new">+ New booth</a>
+          </nav>
+        )}
+        <div class="dashboard-grid">
+        <!-- Main Content -->
+        <div class="main-column">
+          <div class="header-section glass-panel">
+            <div class="header-content">
+              <h1>Edit <span class="gradient-text">{page.name}</span></h1>
+              <a href={`/${page.slug}`} target="_blank" class="live-link">
+                stallco.de/{page.slug}
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+              </a>
+              {pages.length === 1 && (
+                <a href="/new" class="new-booth-link">+ New booth</a>
+              )}
+            </div>
+            <div class="header-meta">
+              {/* Billing / cancel / logout moved to the header Account menu; the
+                  title card keeps only the page identity + Total Scans. */}
+              <div class="stats-badge">
+                <span class="stats-number">{totalScans}</span>
+                <span class="stats-label">Total Scans</span>
+              </div>
+            </div>
+          </div>
+
+          {cancelScheduled && (
+            <div class="glass-panel cancel-banner" role="status">
+              <strong>Subscription set to cancel on {cancelOnDate}.</strong>
+              <p>Your page stays live until then, then it goes read-only. Changed your mind? Re-subscribe from <strong>Account → Manage billing</strong>.</p>
+            </div>
+          )}
+
+          <div class="links-section glass-panel">
+            <div class="section-header">
+              <h2>Your Links</h2>
+              <div class="section-header-actions">
+                <button id="add" class="btn btn-secondary btn-sm">+ Add Link</button>
+                <button id="addcontact" class="btn btn-secondary btn-sm">+ Add contact card</button>
+              </div>
+            </div>
+
+            <div id="links-container"></div>
+            <p class="editor-hint">Your first link shows as the main button.</p>
+
+            <div class="actions-row">
+              <button id="save" class="btn btn-primary" disabled={frozen}>Save Changes</button>
+              <span id="msg" class:list={["status-msg", { error: frozen }]}>{frozen ? "Renew to edit — your QR still works." : ""}</span>
+            </div>
+          </div>
+
+          <div class="appearance-section glass-panel">
+            <div class="section-header">
+              <h2>Appearance</h2>
+            </div>
+            <div class="appearance-row">
+              <label class="appearance-field">
+                <span>Accent</span>
+                <input id="themeAccent" type="color" value={page.theme_accent ?? "#d8a030"} disabled={frozen} aria-label="Accent color" />
+              </label>
+              <label class="appearance-field">
+                <span>Base</span>
+                <select id="themeBg" disabled={frozen} aria-label="Page base">
+                  <option value="dark" selected={page.theme_bg !== "light"}>Dark</option>
+                  <option value="light" selected={page.theme_bg === "light"}>Light</option>
+                </select>
+              </label>
+              <span id="themeMsg" class:list={["status-msg", { error: frozen }]}>{frozen ? "Renew to edit." : ""}</span>
+            </div>
+            <div class="appearance-preview">
+              <iframe id="themePreview" title="Preview of your booth page with unsaved appearance" sandbox=""></iframe>
+            </div>
+            {!frozen && (
+              <button id="themeMatch" class="appearance-match" type="button">Match my website</button>
+            )}
+            <div id="themeBar" class="theme-savebar" hidden>
+              <span class="theme-unsaved">Unsaved preview</span>
+              <button id="themeSave" class="btn btn-primary btn-sm" type="button">Save</button>
+              <button id="themeRevert" class="theme-revert" type="button">Revert</button>
+            </div>
+          </div>
+
+          <!-- Two customer goals: Ink owns color; My brand owns logo upload. -->
+          <div class="look-section-card glass-panel">
+            <div class="section-header">
+              <h2>Your look</h2>
+            </div>
+            <div class="look-hero-slot">
+              <img id="lookHeroImg" src={initialLook === 'brand' && page.qr_logo_key
+                ? `/api/qr?slug=${page.slug}&format=png&size=4&logo_key=${encodeURIComponent(page.qr_logo_key)}${bustQ}`
+                : page.qr_dark && page.qr_light
+                ? `/api/qr?slug=${page.slug}&format=png&size=4&dark=${encodeURIComponent(page.qr_dark)}&light=${encodeURIComponent(page.qr_light)}${bustQ}`
+                : `/api/qr?slug=${page.slug}&format=png&size=4${bustQ}`} alt="Your printable QR code" width="220" height="220" />
+              <div class="logo-chip" id="lookLogoChip" hidden><img id="lookLogoChipImg" alt="" /></div>
+            </div>
+            <p class="scan-badge" id="lookScanBadge" hidden aria-live="polite"></p>
+            <p class="look-caption" id="lookCaption"></p>
+            <div class="looks" id="lookPills">
+              <button type="button" class:list={["lk", { active: initialLook === 'ink' }]} data-look="ink" id="lookLkInk" aria-pressed={initialLook === 'ink'} disabled={frozen}>Ink</button>
+              <button type="button" class:list={["lk", { active: initialLook === 'brand' }]} data-look="brand" id="lookLkBrand" aria-pressed={initialLook === 'brand'} disabled={frozen}>My brand</button>
+            </div>
+            <button type="button" class="change-logo-link" id="lookLogoChange" hidden disabled={frozen}>Change logo</button>
+            <div id="lookColorsPanel" class="disclosure-panel" hidden={initialLook !== 'ink'}>
+              <div class="presets" id="lookPresets" role="group" aria-label="Preset color pairs"></div>
+            </div>
+            <!-- No visible dropzone/disclosure for logo — the pill opens the file
+                 dialog directly (qr-logo-state.html contract). -->
+            <input id="lookLogoFile" type="file" accept="image/*,.svg" hidden disabled={frozen} />
+            <span id="lookMsg" class:list={["status-msg", { error: frozen }]}>{frozen ? "Renew to edit." : ""}</span>
+            <div id="lookBar" class="theme-savebar" hidden>
+              <span class="theme-unsaved">Unsaved look</span>
+              <button id="lookSave" class="btn btn-primary btn-sm" type="button">Save</button>
+              <button id="lookRevert" class="theme-revert" type="button">Revert</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="sidebar-column">
+          <div class="glass-panel sticky">
+            <div class="qr-showcase">
+              <div class="qr-card">
+                <img src={`/api/qr?slug=${page.slug}&format=png&size=4${bustQ}`} alt={`QR code for stallco.de/${page.slug}`} width="200" height="200" class="qr-img" />
+              </div>
+              <p class="qr-caption">Scans to stallco.de/{page.slug}</p>
+            </div>
+
+            <h3 class="sidebar-title">Download</h3>
+
+            <div class="download-controls" data-slug={page.slug}>
+              <div class="dl-row">
+                <label class="dl-field">
+                  <span>Format</span>
+                  <select id="dlFormat">
+                    <option value="png">PNG (image)</option>
+                    <option value="svg">SVG (vector)</option>
+                    <option value="pdf">PDF (print-ready)</option>
+                  </select>
+                </label>
+                <label class="dl-field">
+                  <span>Size (inches)</span>
+                  <input id="dlSize" type="number" min="1" max="12" step="0.5" value="6" />
+                </label>
+              </div>
+              <a id="dlBtn" class="btn btn-primary w-full" href={`/api/qr?slug=${page.slug}&format=png&size=6&download=1${bustQ}`} download>Download QR</a>
+              <p class="dl-hint">6" is our print-proven size for booth signage. Pick SVG for a vector that scales to any size.</p>
+            </div>
+          </div>
+        </div>
+        </div>
+      </Fragment>
+    )}
+  </div>
+
+  <style>
+    .dashboard-container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    .payment-banner {
+      margin-bottom: 20px;
+      border-color: rgba(52, 211, 153, 0.4);
+    }
+    .payment-banner strong { color: var(--success); }
+    .payment-banner p {
+      margin-top: 6px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .frozen-banner {
+      margin-bottom: 20px;
+      border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+    }
+    .frozen-banner strong { color: var(--warning); }
+    .frozen-banner p {
+      margin-top: 6px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    /* Booth switcher: one pill per booth, shown only for multi-booth vendors so
+       single-booth vendors see zero change. Reuses the glass panel + pill language. */
+    .booth-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+      padding: 12px 16px;
+    }
+    .booth-pill {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--panel);
+      font-size: 13px;
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    .booth-pill:hover {
+      color: var(--text-main);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+    .booth-pill.active {
+      color: var(--text-main);
+      background: color-mix(in srgb, var(--accent) 15%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    }
+    .booth-pill-name { font-weight: 600; }
+    .booth-pill-slug {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    /* Push "+ New booth" to the far end and dash its border so it reads as an
+       action, not another booth. */
+    .booth-pill-new {
+      margin-left: auto;
+      border-style: dashed;
+      color: var(--accent);
+    }
+    .booth-pill-new:hover { color: var(--accent); }
+    /* Single-booth discovery affordance: tiny link under the page title. */
+    .new-booth-link {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      transition: color 0.2s;
+    }
+    .new-booth-link:hover { color: var(--accent); }
+    .text-center { text-align: center; }
+    .text-muted { color: var(--text-muted); }
+    .mt-4 { margin-top: 16px; }
+    .mb-3 { margin-bottom: 12px; }
+    .mt-3 { margin-top: 12px; }
+    .text-sm { font-size: 14px; }
+    .text-accent { color: var(--accent); text-decoration: underline; }
+    .w-full { width: 100%; }
+
+    /* Minimal sign-in card (plan-feat-signin-minimal.md). Numbers are the
+       research-verified spec: 4/8px rhythm 8→24→6→16→16, H1 24/30/700 tr0,
+       labels 13/500 (caps code label 11/500 +.08em — the only aggressive
+       tracking, per the caps-only letterspacing rule), controls ≥48px with
+       16px input text (iOS zoom guard), fine print 12.5/17 +.03em. */
+    .signin-panel {
+      max-width: 420px;
+      margin: 40px auto 0;
+      padding: 32px 28px;
+    }
+    .signin-h1 {
+      font-size: 24px;
+      line-height: 30px;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .signin-sub {
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--text-muted);
+      text-align: center;
+      margin: -16px 0 24px; /* sits 8px under its H1 (H1 carries 24) */
+    }
+    .signin-sub b {
+      color: var(--text-main);
+      font-weight: 700;
+    }
+    .signin-field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .signin-code-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .signin-form {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .signin-form input {
+      height: 48px;
+      font-size: 16px;
+      margin-bottom: 16px;
+    }
+    #signin-code {
+      height: 56px;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.45em;
+      text-align: center;
+      padding-left: 20px; /* optically recenters the trailing tracking gap */
+    }
+    .signin-form .btn {
+      height: 48px;
+    }
+    .signin-consent {
+      margin-top: 16px;
+      font-size: 12.5px;
+      line-height: 17px;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+    .signin-resend {
+      margin-top: 16px;
+      text-align: center;
+    }
+    .signin-linklike {
+      background: none;
+      border: 0;
+      padding: 0;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--accent-deep);
+      cursor: pointer;
+    }
+    .signin-status {
+      margin-top: 16px;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .signin-status.error {
+      color: var(--danger);
+      font-weight: 600;
+    }
+    .signin-status:empty {
+      display: none;
+    }
+    /* Sections toggle via [hidden]; nothing sets their display, but keep the
+       repo-wide re-assert habit for safety (see the old .signin-form[hidden]). */
+    #signin-email-step[hidden],
+    #signin-code-step[hidden] {
+      display: none;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+    @media (min-width: 800px) {
+      .dashboard-grid {
+        grid-template-columns: 1.8fr 1fr;
+      }
+    }
+
+    .header-section {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding: 24px 32px;
+    }
+    .header-content h1 {
+      font-size: 28px;
+      margin-bottom: 4px;
+    }
+    .gradient-text {
+      background: var(--accent-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .live-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      color: var(--text-muted);
+      transition: color 0.2s;
+    }
+    .live-link:hover {
+      color: var(--text-main);
+    }
+    .stats-badge {
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+      border-radius: 16px;
+      padding: 12px 20px;
+      text-align: center;
+    }
+    .stats-number {
+      display: block;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .stats-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-top: 4px;
+      display: block;
+    }
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    /* Full-width notice under the title card (was a squeezed column in the header). */
+    .cancel-banner {
+      margin-bottom: 24px;
+      padding: 16px 24px;
+      border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+    }
+    .cancel-banner strong { color: var(--warning); }
+    .cancel-banner p {
+      margin-top: 6px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .cancel-banner p strong { color: var(--text-main); }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    .section-header h2 {
+      font-size: 20px;
+    }
+    .section-header-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .section-header-actions [hidden] { display: none; }
+    .btn-sm {
+      padding: 8px 16px;
+      font-size: 13px;
+    }
+
+    /* Rows are injected by the inline script, so ALL row styles must be
+       :global() — scoped selectors never match DOM that lacks the component's
+       scope attribute. (Same reason .link-type below is global; forgetting
+       this rendered the editor as naked inputs with unstyled buttons.) */
+    :global(.link-item) {
+      background: var(--panel);
+      border: 1px solid var(--glass-border);
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+    /* Row controls strip: brand mark on the left, move/remove on the right —
+       always visible (hover-reveal is undiscoverable on touch), in normal
+       flow so nothing overlays the inputs. */
+    :global(.row-controls) {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      min-height: 20px;
+    }
+    :global(.row-controls .editor-row-icon) { margin-right: auto; }
+    :global(.remove-link), :global(.move-link) {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: color 0.2s, background-color 0.2s;
+    }
+    :global(.move-link:hover) { color: var(--text-main); background-color: rgba(255, 255, 255, 0.14); }
+    :global(.remove-link:hover) {
+      color: #fff;
+      background-color: var(--danger);
+      border-color: var(--danger);
+    }
+    :global(.contact-card-label) {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    :global(.contact-card .input-group) { margin-bottom: 0; }
+    :global(.contact-card .input-group label) { display: block; margin-bottom: 6px; }
+    :global(.contact-error) {
+      margin: 0;
+      color: var(--danger);
+      font-size: 12px;
+    }
+    :global(.contact-error[hidden]) { display: none; }
+    /* Row type selector + payment handle input. These rows are injected by the
+       inline script, so target them globally (scoped selectors won't match a
+       node that never carried the component's scope attribute). */
+    :global(.link-type) {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--panel);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    :global(.link-type option) { color: initial; }
+    :global(.editor-row-icon) {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+}
+:global(.editor-group-label) {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 14px 0 4px;
+  text-align: left;
+}
+.editor-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 8px 0;
+  text-align: left;
+}
+:global(.handle-input-wrapper) {
+      display: flex;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    :global(.handle-input-wrapper:focus-within) {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+    :global(.handle-prefix) {
+      padding: 10px 0 10px 12px;
+      color: var(--text-muted);
+      font-size: 15px;
+      white-space: nowrap;
+    }
+    :global(.handle-input) {
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      padding-left: 4px;
+    }
+    :global(.pay-row-help), :global(.pay-link-error) {
+      margin: 8px 0 0;
+      font-size: 12px;
+    }
+    :global(.pay-row-help) { color: var(--text-muted); }
+    :global(.pay-link-error) { color: var(--danger); }
+    .actions-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid var(--glass-border);
+    }
+    .status-msg {
+      font-size: 14px;
+      color: var(--success);
+    }
+    .status-msg.error {
+      color: var(--danger);
+    }
+
+    /* Appearance panel: compact accent picker + light/dark base, same glass +
+       control language as the download controls. */
+    .appearance-section {
+      margin-top: 24px;
+    }
+    .appearance-row {
+      display: flex;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .appearance-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .appearance-field > span {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .appearance-field input[type="color"] {
+      width: 56px;
+      height: 40px;
+      padding: 2px;
+      background: var(--panel);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .appearance-field select {
+      background: var(--panel);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 14px;
+      color: var(--text-main);
+    }
+    .appearance-field select option { color: initial; }
+    .appearance-row .status-msg { margin-bottom: 8px; }
+    .appearance-preview {
+      margin-top: 16px;
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      overflow: hidden;
+      height: 340px;
+    }
+    .appearance-preview iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: var(--bg-color);
+    }
+    .appearance-match {
+      display: block;
+      margin: 10px 0 0 auto;
+      background: none;
+      border: 0;
+      padding: 0;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .appearance-match:hover { color: var(--accent-deep); }
+    .theme-savebar {
+      margin-top: 12px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .theme-savebar[hidden] { display: none; }
+    .theme-unsaved { font-size: 12.5px; color: var(--text-muted); }
+    .theme-savebar .btn { margin-left: auto; }
+    .theme-revert {
+      background: none;
+      border: 0;
+      padding: 0;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .theme-revert:hover { color: var(--accent-deep); }
+
+    .sticky {
+      position: sticky;
+      top: 40px;
+    }
+    .qr-showcase {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    /* QRs need a light background to scan reliably — the dashboard is dark, so
+       the code sits on its own white card (matches new.astro's .qr-wrapper). */
+    .qr-card {
+      background: white;
+      padding: 16px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 220px;
+      margin: 0 auto;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    }
+    .qr-img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .qr-caption {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .sidebar-title {
+      font-size: 16px;
+      margin-bottom: 16px;
+      color: var(--text-main);
+    }
+    .download-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .dl-row {
+      display: flex;
+      gap: 12px;
+    }
+    .dl-field {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dl-field > span {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .dl-field select,
+    .dl-field input {
+      background: var(--panel);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+      color: var(--text-main);
+      width: 100%;
+    }
+    /* Native controls default to a light popup/spinner; force the dark surface so
+       the picker matches the dashboard instead of flashing white. */
+    .dl-field select option { color: initial; }
+    .dl-field input:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .dl-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+    /* ---- "Your look" (plan-feat-look-step.md DESIGN PIVOT) — hero-first: one
+       live ~230px hero + badge + caption + four pills, not a 4-tile thumbnail
+       grid. .look-section-card mirrors .appearance-section's own spacing/border. */
+    .look-section-card { margin-top: 24px; text-align: center; }
+    .look-hero-slot {
+      position: relative; width: 230px; height: 230px; margin: 4px auto 10px;
+      background: #faf6ed; border-radius: 16px; padding: 16px; box-sizing: border-box;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .look-hero-slot img { width: 100%; height: 100%; object-fit: contain; transition: opacity 0.15s ease; }
+    .look-hero-slot img.dim { opacity: 0.45; }
+    /* Optimistic "My logo" state (qr-logo-state.html): the picked file, centered
+       as a chip over the (dimmed) hero, until the real composite comes back. */
+    .look-hero-slot .logo-chip {
+      position: absolute; inset: 0; margin: auto; width: 48px; height: 48px;
+      background: #fff; border-radius: 10px; overflow: hidden; display: flex;
+      box-shadow: 0 0 0 4px #fff;
+    }
+    .logo-chip[hidden] { display: none; }
+    .logo-chip img { width: 100%; height: 100%; object-fit: contain; }
+    .scan-badge { font-size: 13.5px; font-weight: 700; color: var(--success); margin-bottom: 2px; }
+    .scan-badge[hidden] { display: none; }
+    .scan-badge::before { content: "✓ "; }
+    .scan-badge.bad { color: var(--danger); }
+    .scan-badge.bad::before { content: "✗ "; }
+    .scan-badge.busy { color: var(--text-muted); }
+    .scan-badge.busy::before { content: ""; }
+    .look-caption { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+    .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(100%, 360px); margin: 0 auto 4px; }
+    .lk {
+      background: var(--panel); border: 1.5px solid var(--glass-border); border-radius: 99px;
+      padding: 9px 16px; font-size: 13.5px; font-weight: 600; color: var(--text-muted);
+      cursor: pointer; font-family: inherit; transition: all 0.15s ease;
+    }
+    .lk:hover { border-color: var(--accent); }
+    .lk[hidden] { display: none; }
+    .lk:disabled { opacity: 0.5; cursor: not-allowed; }
+    .lk.active { border-color: var(--accent); color: var(--text-main); box-shadow: 0 0 0 1.5px var(--accent); }
+    .change-logo-link {
+      display: block; margin: 8px auto 0; background: none; border: none; padding: 0;
+      font-family: inherit; font-size: 12px; font-weight: 500; color: var(--accent-deep); cursor: pointer;
+    }
+    .change-logo-link[hidden] { display: none; }
+    .disclosure-panel { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--glass-border); text-align: left; }
+    .disclosure-panel[hidden] { display: none; }
+    .presets { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .preset { width: 44px; height: 44px; border-radius: 8px; border: 1.5px solid var(--glass-border); cursor: pointer; padding: 0; }
+    .presets :global(.preset:hover) { transform: scale(1.1); }
+  </style>
+
+  {!session && (
+    <script is:inline>
+      const reqForm = document.getElementById("otp-request");
+      const verForm = document.getElementById("otp-verify");
+      const msg = document.getElementById("otp-msg");
+      const emailStep = document.getElementById("signin-email-step");
+      const codeStep = document.getElementById("signin-code-step");
+      const verLabel = document.getElementById("otp-verify-label");
+      const resendBtn = document.getElementById("otp-resend");
+      let email = "";
+
+      // Info stays muted; errors turn red (.error, repo .status-msg convention).
+      function setMsg(text, isError) {
+        msg.textContent = text;
+        msg.classList.toggle("error", !!isError);
+      }
+
+      // The server silently no-ops the 4th send per email in 15 min (matches
+      // send.ts: 3/15min). A reload wipes the form + JS state, so the repeat that
+      // trips the limit happens across page loads — an in-memory counter can't see
+      // it. Persist a per-email window count in localStorage; it's purely
+      // client-side (never sent to the server), keyed by the typed email, so it
+      // can't leak whether an account exists. After a few, give wait guidance
+      // without claiming delivery or revealing provider state.
+      function bumpOtpSends(addr) {
+        const key = "otp:" + addr;
+        let s = null;
+        try { s = JSON.parse(localStorage.getItem(key) || "null"); } catch {}
+        const now = Date.now();
+        if (!s || now - s.t0 > 900000) s = { n: 0, t0: now };
+        s.n++;
+        try { localStorage.setItem(key, JSON.stringify(s)); } catch {}
+        return s.n;
+      }
+
+      // Shared by the step-1 submit and the step-2 resend button — one send
+      // path (the server resends the SAME live code). Status text only when it
+      // says something the step-2 sub doesn't: resend feedback, the 3+ resend
+      // warning, errors. The first send shows nothing; the code step names the
+      // address without claiming delivery.
+      async function sendCode(wantFeedback) {
+        let res;
+        try {
+          res = await fetch("/api/auth/otp/send", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ email }),
+          });
+        } catch {
+          setMsg("Couldn't send the code — check your connection and try again.", true);
+          return false;
+        }
+        if (!res.ok) {
+          setMsg("Couldn't send the code right now — try again in a moment.", true);
+          return false;
+        }
+        const n = bumpOtpSends(email);
+        if (n >= 3) setMsg("Got a code? It still works. Check spam or wait 15 minutes.");
+        else if (wantFeedback) setMsg("Check your inbox. Got a code already? It still works.");
+        else setMsg("");
+        return true;
+      }
+
+      reqForm?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        email = String(new FormData(reqForm).get("email") || "").trim();
+        // Validate in JS (forms are novalidate) so the message is ours, not a
+        // cryptic native bubble.
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setMsg("Enter the email you paid with.", true);
+          return;
+        }
+        // A network error must not strand the user on a dead email step with no
+        // feedback — sendCode() keeps them here with a retry message on failure.
+        if (!(await sendCode(false))) return;
+        emailStep.hidden = true;
+        if (verLabel) {
+          verLabel.textContent = "";
+          const b = document.createElement("b");
+          b.textContent = email;
+          verLabel.append(b);
+        }
+        codeStep.hidden = false;
+        verForm.querySelector("input")?.focus();
+      });
+
+      resendBtn?.addEventListener("click", () => { void sendCode(true); });
+
+      verForm?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        // Autofill/paste often adds spaces; strip everything but digits.
+        const code = String(new FormData(verForm).get("code") || "").replace(/\D/g, "");
+        if (code.length !== 6) {
+          setMsg("Enter the 6-digit code from your email.", true);
+          return;
+        }
+        let res;
+        try {
+          res = await fetch("/api/auth/otp/verify", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ email, code }),
+          });
+        } catch {
+          setMsg("Network error — check your connection and try again.", true);
+          return;
+        }
+        if (res.ok) {
+          location.reload();
+        } else if (res.status === 429) {
+          setMsg("Too many tries — request a new code in a few minutes.", true);
+        } else {
+          setMsg("That code didn't work. Try again or request a new one.", true);
+        }
+      });
+    </script>
+  )}
+
+  {session && page && (
+    <LogoTranscodeScript />
+    <script is:inline set:html={CONTACT_VALIDATION_CLIENT_SCRIPT}></script>
+    <script is:inline define:vars={{
+      initial: links, slug: page.slug, pageId: page.id, boothName: page.name, boothTagline: page.tagline,
+      iconPaths: BRAND_ICON_PATHS,
+      LOOK_PRESETS, savedLook: initialLook,
+      savedQrDark: page.qr_dark, savedQrLight: page.qr_light, savedQrLogoKey: page.qr_logo_key,
+      bustQ,
+    }}>
+      let links = initial.slice();
+      const $ = (id) => document.getElementById(id);
+      // Every dashboard action targets the booth currently shown (?b=). The server
+      // re-validates ownership, so this is a convenience, not the trust boundary.
+      const bq = `?b=${encodeURIComponent(pageId)}`;
+
+      // BUG 1 hardening: the dashboard's client JS grew across several PRs into one
+      // long inline block. A throw in ANY one feature's setup (a missing element
+      // after a layout change, a bad datum) used to abort the rest — the founder saw
+      // "the QR dies and nothing works". `safe()` isolates each feature so a failure
+      // is contained + logged, never fatal to unrelated handlers. Core editor + QR
+      // download are wired FIRST so they can't be taken out by an optional feature.
+      const safe = (name, fn) => { try { return fn(); } catch (e) { console.error("dashboard:" + name, e); } };
+
+      // A row is {type,title,url,handle}. type "link" (default) uses title+url;
+      // payment types use handle only — the server builds the URL + label.
+      const PAY_PREFIX = {
+        paypal: "paypal.me/",
+        venmo: "@",
+        stripe: "",
+        cashapp: "$",
+      };
+      const PAY_HINT = {
+        paypal: "your-name",
+        venmo: "your-venmo",
+        stripe: "https://buy.stripe.com/...",
+        cashapp: "cashtag",
+      };
+      const TYPE_LABELS = [
+        ["link", "Link"],
+        ["paypal", "PayPal"],
+        ["venmo", "Venmo"],
+        ["stripe", "Stripe"],
+        ["cashapp", "Cash App"],
+      ];
+      const escAttr = (s) => (s || "").replace(/"/g, "&quot;");
+      function editableHandle(link) {
+        const handle = link.handle || "";
+        return link.type === "stripe" &&
+          handle &&
+          !handle.startsWith("https://")
+          ? "https://buy.stripe.com/" + handle
+          : handle;
+      }
+      // Editor row -> API payload (or null to drop empty rows). The server validates.
+      function toPayload(l) {
+        const type = l.type || "link";
+        if (type === "contact") {
+          return {
+            type,
+            name: (l.name || "").trim(),
+            phone: (l.phone || "").trim(),
+            email: (l.email || "").trim(),
+            website: (l.website || "").trim(),
+          };
+        }
+        if (type === "link") {
+          return (l.title && l.title.trim() && l.url && l.url.trim())
+            ? { title: l.title.trim(), url: l.url.trim() } : null;
+        }
+        return (l.handle && l.handle.trim()) ? { type, handle: l.handle.trim() } : null;
+      }
+
+      // Live brand identity: stripe + mark per row — from the payment type, or
+      // detected from the url host AS THE VENDOR TYPES. Colors/hosts mirror
+      // render.ts (SOCIAL_BRANDS/PAY_BRANDS); icon paths injected via define:vars.
+      const BRAND_HOSTS = { "instagram.com": ["#E4405F", "instagram"], "facebook.com": ["#1877F2", "facebook"], "tiktok.com": ["#d4d4da", "tiktok"], "youtube.com": ["#FF0000", "youtube"], "youtu.be": ["#FF0000", "youtube"], "x.com": ["#d4d4da", "x"], "twitter.com": ["#d4d4da", "x"] };
+      const PAY_COLORS = { paypal: ["#0070BA", "paypal"], venmo: ["#3D95CE", "venmo"], stripe: ["#635BFF", null], cashapp: ["#00D632", "cashapp"] };
+      function rowBrand(l) {
+        const t = l.type || "link";
+        if (t !== "link") return PAY_COLORS[t] || null;
+        try {
+          const host = new URL(l.url || "").hostname.toLowerCase();
+          for (const k in BRAND_HOSTS) if (host === k || host.endsWith("." + k)) return BRAND_HOSTS[k];
+        } catch {}
+        return null;
+      }
+      function decorateRow(el, l) {
+        if (!el || !l) return;
+        const b = rowBrand(l);
+        el.style.borderLeft = b ? "3px solid " + b[0] : "";
+        const slot = el.querySelector(".editor-row-icon");
+        if (!slot) return;
+        slot.style.color = b ? b[0] : "";
+        slot.innerHTML = b && b[1] && iconPaths[b[1]]
+          ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${iconPaths[b[1]]}"/></svg>`
+          : "";
+      }
+
+      function render() {
+        // Mirror the live page's grouping: payments first under "Pay with",
+        // everything else under "Find us". Display-only — the links array and
+        // save order never change; each row keeps its ORIGINAL index in data-i
+        // so input/remove handlers are untouched. A row visibly jumps sections
+        // when its type changes: the editor is its own preview.
+        const isPay = (t) => ["paypal", "venmo", "stripe", "cashapp"].includes(t);
+        const order = [...links.keys()].sort((a, b) => (isPay(links[b].type) ? 1 : 0) - (isPay(links[a].type) ? 1 : 0));
+        const anyPay = links.some((l) => isPay(l.type));
+        let lastWasPay = null;
+        $("links-container").innerHTML = order.map((i, pos)=>{
+          const l = links[i];
+          const type = l.type || "link";
+          let head = "";
+          if (anyPay && isPay(type) !== lastWasPay) {
+            head = `<p class="editor-group-label">${isPay(type) ? "Pay with" : "Find us"}</p>`;
+            lastWasPay = isPay(type);
+          }
+          const opts = TYPE_LABELS.map(([v,t])=>`<option value="${v}"${v===type?" selected":""}>${t}</option>`).join("");
+          const fields = type === "contact"
+            ? `<p class="contact-card-label">Business card</p>
+               <div class="input-group">
+                 <label for="contact-name-${i}">Contact name</label>
+                 <input id="contact-name-${i}" value="${escAttr(l.name)}" data-i="${i}" data-k="name" data-contact-field required maxlength="100" autocomplete="name"/>
+               </div>
+               <div class="input-group">
+                 <label for="contact-phone-${i}">Phone</label>
+                 <input id="contact-phone-${i}" value="${escAttr(l.phone)}" data-i="${i}" data-k="phone" data-contact-field type="tel" inputmode="tel" maxlength="30" pattern="(?=(?:[^0-9]*[0-9]){7})[0-9 +().-]{7,30}" autocomplete="tel"/>
+               </div>
+               <div class="input-group">
+                 <label for="contact-email-${i}">Email</label>
+                 <input id="contact-email-${i}" value="${escAttr(l.email)}" data-i="${i}" data-k="email" data-contact-field type="email" inputmode="email" maxlength="254" autocomplete="email"/>
+               </div>
+               <div class="input-group">
+                 <label for="contact-website-${i}">Website</label>
+                 <input id="contact-website-${i}" value="${escAttr(l.website)}" data-i="${i}" data-k="website" data-contact-field type="url" inputmode="url" maxlength="2048" pattern="https?://.+" autocomplete="url"/>
+               </div>
+               <p id="contact-error-${i}" class="contact-error" role="alert" hidden></p>`
+            : type === "link"
+            ? `<div class="input-group" style="margin-bottom:0; margin-top:12px;">
+                 <input value="${escAttr(l.title)}" data-i="${i}" data-k="title" placeholder="Link Title"/>
+               </div>
+               <div class="input-group" style="margin-bottom:0; margin-top:12px;">
+                 <input value="${escAttr(l.url)}" data-i="${i}" data-k="url" placeholder="https://..."/>
+               </div>`
+            : type === "stripe"
+            ? `<div class="input-group" style="margin-bottom:0; margin-top:12px;">
+                 <label for="stripe-link-${i}">Stripe Payment Link</label>
+                 <input
+                   id="stripe-link-${i}"
+                   value="${escAttr(editableHandle(l))}"
+                   data-i="${i}"
+                   data-k="handle"
+                   data-pay-type="stripe"
+                   type="url"
+                   inputmode="url"
+                   autocapitalize="off"
+                   spellcheck="false"
+                   pattern="https://buy[.]stripe[.]com/[A-Za-z0-9_\\-]+"
+                   placeholder="${PAY_HINT[type]}"
+                   aria-label="Stripe Payment Link"
+                   aria-describedby="stripe-help-${i} stripe-error-${i}"
+                 />
+                 <p id="stripe-help-${i}" class="pay-row-help">
+                   Use a link where customers choose the amount.
+                 </p>
+                 <p id="stripe-error-${i}" class="status-msg error pay-link-error" hidden>
+                   Paste a valid https://buy.stripe.com Payment Link.
+                 </p>
+               </div>`
+            : `<div class="input-group" style="margin-bottom:0; margin-top:12px;">
+                 <div class="handle-input-wrapper">
+                   <span class="handle-prefix">${PAY_PREFIX[type]}</span>
+                   <input value="${escAttr(l.handle)}" data-i="${i}" data-k="handle" class="handle-input" placeholder="${PAY_HINT[type]}"/>
+                 </div>
+               </div>`;
+          return head + `
+          <div class="link-item fade-in${type === "contact" ? " contact-card" : ""}" data-row="${i}" style="animation-delay: ${pos * 0.05}s">
+            <div class="row-controls">
+              <span class="editor-row-icon" aria-hidden="true"></span>
+              <button class="move-link" data-i="${i}" data-d="-1" aria-label="Move up"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg></button>
+              <button class="move-link" data-i="${i}" data-d="1" aria-label="Move down"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+              <button class="remove-link" data-i="${i}" aria-label="Remove link"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+            </div>
+            ${type === "contact" ? "" : `<div class="input-group" style="margin-bottom:0">
+              <select class="link-type" data-i="${i}" aria-label="Block type">${opts}</select>
+            </div>`}
+            ${fields}
+          </div>`;
+        }).join("");
+
+        // Add listeners to new elements
+        document.querySelectorAll('.link-type').forEach(sel => {
+          sel.addEventListener("change", (e) => {
+            links[e.target.dataset.i].type = e.target.value;
+            render();
+          });
+        });
+
+        // Order is semantic (first link = the page's main button), so rows
+        // move with explicit chevrons. Swap with the DISPLAY neighbor (rows
+        // render pay-first sorted, so the raw-array neighbor can be a hidden
+        // cross-group row — a dead-looking click that silently mutates saved
+        // order), constrained to the row's own group.
+        document.querySelectorAll('.move-link').forEach(btn => {
+          btn.onclick = (e) => {
+            const idx = parseInt(e.currentTarget.dataset.i);
+            const pos = order.indexOf(idx);
+            const target = order[pos + parseInt(e.currentTarget.dataset.d)];
+            if (target === undefined || isPay(links[target].type) !== isPay(links[idx].type)) return;
+            [links[idx], links[target]] = [links[target], links[idx]];
+            render();
+          };
+        });
+
+        document.querySelectorAll('.remove-link').forEach(btn => {
+          btn.onclick = (e) => {
+            // currentTarget, not target: the button contains an SVG, so
+            // e.target can be the <svg>/<line> whose dataset.i is undefined
+            // (parseInt(undefined) = NaN → splice(NaN,1) deletes row 0).
+            const idx = parseInt(e.currentTarget.dataset.i);
+            links.splice(idx, 1);
+            render();
+          };
+        });
+
+        document.querySelectorAll('#links-container input').forEach(input => {
+          input.addEventListener("input", (e) => {
+            const t = e.target;
+            links[t.dataset.i][t.dataset.k] = t.value;
+            // The editor is its own preview: typing instagram.com turns the
+            // row Instagram (stripe + mark) without a full re-render.
+            if (t.dataset.k === "url") decorateRow(t.closest(".link-item"), links[t.dataset.i]);
+            if (t.dataset.payType === "stripe") syncStripeValidity(t);
+            const card = t.closest(".contact-card");
+            if (card && !card.querySelector(".contact-error").hidden) syncContactValidity(card);
+          });
+        });
+
+        // Initial decoration for every row (stripe + brand mark).
+        document.querySelectorAll('#links-container .link-item').forEach((el) => {
+          decorateRow(el, links[el.dataset.row]);
+        });
+
+        syncAddCap();
+      }
+
+      function syncStripeValidity(input) {
+        const value = input.value.trim();
+        const testMode = value.startsWith("https://buy.stripe.com/test_");
+        const invalid = Boolean(value) && (!input.checkValidity() || testMode);
+        input.setAttribute("aria-invalid", String(invalid));
+        const error = input.closest(".link-item").querySelector(".pay-link-error");
+        error.textContent = testMode
+          ? "That is a Stripe test link — switch your Stripe dashboard out of test mode and copy the live link."
+          : "Paste a valid https://buy.stripe.com Payment Link.";
+        error.hidden = !invalid;
+        return !invalid;
+      }
+
+      function stripeRowsAreValid() {
+        const inputs = [...document.querySelectorAll(
+          '#links-container input[data-pay-type="stripe"]',
+        )];
+        const invalid = inputs.filter((input) => !syncStripeValidity(input));
+        invalid[0]?.focus();
+        return invalid.length === 0;
+      }
+
+      function syncContactValidity(row, focus = false) {
+        const first = row.querySelector("[data-contact-field]");
+        const validated = globalThis.StallCodeContactValidation.validate(links[first.dataset.i]);
+        const problem = validated.ok ? null : [validated.field, validated.error];
+        const error = row.querySelector(".contact-error");
+        row.querySelectorAll("[data-contact-field]").forEach((input) => {
+          const invalid = Boolean(problem && input.dataset.k === problem[0]);
+          input.setAttribute("aria-invalid", String(invalid));
+          if (invalid) input.setAttribute("aria-describedby", error.id);
+          else input.removeAttribute("aria-describedby");
+        });
+        error.hidden = !problem;
+        error.textContent = problem ? problem[1] : "";
+        if (focus && problem) row.querySelector(`[data-k="${problem[0]}"]`).focus();
+        return !problem;
+      }
+
+      function contactRowsAreValid() {
+        const cards = [...document.querySelectorAll(".contact-card")];
+        const invalid = cards.filter((card) => !syncContactValidity(card));
+        if (invalid[0]) syncContactValidity(invalid[0], true);
+        return invalid.length === 0;
+      }
+
+      // The API keeps only the first 10 links; without a UI cap the vendor could
+      // add 11-12, save, and silently lose them. Disable Add at the cap instead.
+      function syncAddCap() {
+        const a = $("add");
+        const atCap = links.length >= 10;
+        a.disabled = atCap;
+        a.textContent = atCap ? "Max 10 links" : "+ Add Link";
+        $("addcontact").hidden = links.some((l) => l.type === "contact");
+        $("addcontact").disabled = atCap;
+      }
+
+      // --- Core editor: the links list + Save + initial render. Wired first and
+      // isolated so the vendor's primary surface never dies with an optional feature.
+      safe("editor", () => {
+        $("add").onclick=()=>{
+          if (links.length >= 10) return;
+          links.push({type:"link",title:"",url:"",handle:""});
+          render();
+        };
+        $("addcontact").onclick=()=>{
+          if (links.length >= 10 || links.some((l) => l.type === "contact")) return;
+          links.push({type:"contact",name:"",phone:"",email:"",website:""});
+          render();
+        };
+
+        $("save").onclick=async()=>{
+          const btn = $("save");
+          const msg = $("msg");
+          const originalText = btn.textContent;
+
+          if (!stripeRowsAreValid()) {
+            msg.textContent = "Fix the Stripe Payment Link before saving.";
+            msg.className = "status-msg error";
+            return;
+          }
+          if (!contactRowsAreValid()) {
+            msg.textContent = "Fix the business card before saving.";
+            msg.className = "status-msg error";
+            return;
+          }
+
+          btn.textContent = "Saving...";
+          btn.disabled = true;
+          msg.textContent = "";
+
+          // Drop empty rows and shape each into its API payload ({title,url} or
+          // {type,handle}); the server validates handles and rejects bad ones.
+          const validLinks = links.map(toPayload).filter(Boolean);
+
+          try {
+            const r=await fetch("/api/links" + bq,{
+              method:"POST",
+              headers:{"content-type":"application/json"},
+              body:JSON.stringify({links: validLinks})
+            });
+
+            if (r.ok) {
+              // Only validLinks were saved; drop the incomplete rows from local
+              // state and re-render so the editor matches the public page instead
+              // of disagreeing until the next reload.
+              links = validLinks;
+              render();
+              msg.textContent = "Saved — live in a moment.";
+              msg.className = "status-msg";
+            } else {
+              // The API 400s with the reason (e.g. 'link "X" must start with
+              // http(s)://') and 403s a lapsed page — surface that, don't swallow it.
+              // The 429 edit-cap sends a human `message` alongside the machine
+              // `error` code; prefer the message so the user sees the how-to line.
+              const j = await r.json().catch(() => null);
+              msg.textContent = r.status === 401
+                ? "Session expired — reload to sign in."
+                : (j && (j.message || j.error) ? (j.message || j.error) : "Save failed.");
+              msg.className = "status-msg error";
+            }
+          } catch (e) {
+            msg.textContent = "Network error.";
+            msg.className = "status-msg error";
+          } finally {
+            btn.textContent = originalText;
+            btn.disabled = false;
+          }
+        };
+
+        render();
+      });
+
+      // --- Dynamic QR download: build the /api/qr URL from the format + size the
+      // vendor picks. SVG is resolution-independent, so its size param is ignored
+      // (and the input is disabled to make that obvious). Clamp to the same 1-12"
+      // the server enforces so the link never lands on a 400.
+      safe("download", () => {
+        const dlFormat = $("dlFormat");
+        const dlSize = $("dlSize");
+        const dlBtn = $("dlBtn");
+        if (!(dlFormat && dlSize && dlBtn)) return;
+        const updateDl = () => {
+          const fmt = dlFormat.value;
+          const isSvg = fmt === "svg";
+          dlSize.disabled = isSvg;
+          let q = `slug=${encodeURIComponent(slug)}&format=${fmt}`;
+          if (!isSvg) {
+            let s = Number(dlSize.value);
+            if (!Number.isFinite(s)) s = 6;
+            s = Math.min(12, Math.max(1, s));
+            q += `&size=${s}`;
+          }
+          // No explicit &style/&dark/&light here — the omission itself is the
+          // point: /api/qr falls back to the booth's SAVED look (qr_style/qr_dark/
+          // qr_light/qr_logo_key) by default, so the download always matches
+          // whatever "Your look" has saved without this control needing to know
+          // about it.
+          // download=1 => server sends Content-Disposition: attachment (Safari won't
+          // download without it); the inline QR <img> deliberately omits it.
+          // bustQ (only present right after a look Save, see lookSave below) beats
+          // the vendor's own browser disk cache on this one post-save reload — a
+          // normal visit carries no marker, so this is a no-op most of the time.
+          dlBtn.href = `/api/qr?${q}&download=1${bustQ}`;
+        };
+        dlFormat.addEventListener("change", updateDl);
+        dlSize.addEventListener("input", updateDl);
+        updateDl();
+      });
+
+      // --- Optional features. Each is isolated: a missing element (comp booth has
+      // no billing buttons; cancel already scheduled) just no-ops that feature
+      // instead of killing the editor/QR above.
+
+      // "Your look" (plan-feat-look-step.md DESIGN PIVOT): a hero-first picker —
+      // one live hero + badge + caption + four pills, Save/Revert-gated exactly
+      // like the Appearance section above (the hero is a CANDIDATE preview;
+      // nothing the public scans changes until Save). No live wiring into
+      // .qr-img/dlBtn: those stay on the booth's SAVED look by default (no
+      // explicit query = /api/qr's saved-look fallback) and simply re-render
+      // correct on the post-Save reload, same as Appearance's own round trip.
+      safe("lookPicker", () => {
+        const section = $("lookPills");
+        if (!section) return;
+
+        const saved = {
+          look: savedLook,
+          dark: savedQrDark || LOOK_PRESETS[0][0],
+          light: savedQrLight || LOOK_PRESETS[0][1],
+          logoKey: savedQrLogoKey,
+        };
+        let look = savedLook; // "ink" | "brand"
+        let colorsDark = savedQrDark || LOOK_PRESETS[0][0];
+        let colorsLight = savedQrLight || LOOK_PRESETS[0][1];
+        let logoKey = savedQrLogoKey;
+        let uploading = false;
+        let heroOk = true;
+        let heroReqId = 0;
+
+        function lookQuery(name, size) {
+          const base = `/api/qr?slug=${encodeURIComponent(slug)}&format=png&size=${size}`;
+          if (name === "brand" && logoKey) return base + `&logo_key=${encodeURIComponent(logoKey)}`;
+          return base + `&dark=${encodeURIComponent(colorsDark)}&light=${encodeURIComponent(colorsLight)}`;
+        }
+
+        function updateCaption() {
+          $("lookCaption").textContent = look === "brand"
+            ? "Your logo is added."
+            : "Choose an ink color.";
+        }
+
+        function updateLookActiveClasses() {
+          for (const name of ["ink", "brand"]) {
+            const btn = $("lookLk" + name[0].toUpperCase() + name.slice(1));
+            const active = name === look;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-pressed", String(active));
+          }
+          $("lookColorsPanel").hidden = look !== "ink";
+          $("lookLogoChange").hidden = !(look === "brand" && logoKey && !uploading);
+          updateCaption();
+        }
+
+        function setHeroBadge(ok, msg) {
+          heroOk = ok;
+          const b = $("lookScanBadge");
+          b.hidden = false;
+          b.classList.remove("busy");
+          b.textContent = msg;
+          b.classList.toggle("bad", !ok);
+          refreshBar();
+        }
+
+        // "My logo" optimistic state (qr-logo-state.html): a neutral, iconless
+        // line while the upload/verify round trip is in flight — doesn't touch heroOk.
+        function setHeroBusy(msg) {
+          const b = $("lookScanBadge");
+          b.hidden = false;
+          b.classList.remove("bad");
+          b.classList.add("busy");
+          b.textContent = msg;
+        }
+
+        async function refreshHero() {
+          const reqId = ++heroReqId;
+          try {
+            const res = await fetch(lookQuery(look, 4));
+            if (reqId !== heroReqId) return; // superseded by a newer request
+            if (res.status === 429) {
+              setHeroBusy("Too many previews right now — wait a moment and try again.");
+              return;
+            }
+            if (!res.ok) {
+              const msg = await res.text();
+              setHeroBadge(false, msg || "Won't scan.");
+              return;
+            }
+            const blob = await res.blob();
+            if (reqId !== heroReqId) return;
+            const hero = $("lookHeroImg");
+            replaceHeroBlob(hero, blob);
+            hero.classList.remove("dim");
+            setHeroBadge(true, "Verified scannable");
+          } catch {
+            if (reqId === heroReqId) setHeroBadge(false, "Network error — try again.");
+          }
+        }
+
+        function dirty() {
+          if (look !== saved.look) return true;
+          if (look === "ink") return colorsDark !== saved.dark || colorsLight !== saved.light;
+          return logoKey !== saved.logoKey;
+        }
+
+        function refreshBar() {
+          const invalid =
+            uploading || !heroOk || (look === "brand" && !logoKey);
+          $("lookSave").disabled = invalid;
+          $("lookBar").hidden = !dirty();
+        }
+
+        function selectLook(name) {
+          look = name;
+          updateLookActiveClasses();
+          refreshHero();
+          refreshBar();
+        }
+
+        $("lookLkInk").addEventListener("click", () => selectLook("ink"));
+        $("lookLkBrand").addEventListener("click", () => {
+          if (logoKey) { selectLook("brand"); return; }
+          $("lookLogoFile").click();
+        });
+        $("lookLogoChange").addEventListener("click", () => $("lookLogoFile").click());
+
+        const presetsEl = $("lookPresets");
+        for (const [d, l, name] of LOOK_PRESETS) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "preset";
+          chip.setAttribute("aria-label", "Use " + name + " ink");
+          // Astro's scoped CSS never reaches an element created via
+          // document.createElement (oneshot.astro Task 4 finding) — inline the box
+          // model instead of relying on the scoped .preset rule.
+          chip.style.cssText = "width:44px;height:44px;border-radius:8px;border:1.5px solid var(--glass-border);cursor:pointer;padding:0;background:" + d;
+          chip.title = d + " on " + l;
+          chip.addEventListener("click", () => {
+            colorsDark = d; colorsLight = l;
+            selectLook("ink");
+          });
+          presetsEl.appendChild(chip);
+        }
+
+        // ---- My logo: shared client helper transcodes any image to bounded PNG. ----
+        $("lookLogoFile").addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          // The look active BEFORE this attempt — reverted to on any failure, so
+          // the hero never shows a broken state (qr-logo-state.html contract).
+          const revertTo = look;
+          uploading = true;
+          heroReqId++; // supersede an in-flight Ink render so it cannot erase upload status
+          $("lookHeroImg").classList.add("dim");
+          setHeroBusy("Adding your logo…");
+          refreshBar();
+
+          const reader = new FileReader();
+          reader.onload = () => {
+            $("lookLogoChipImg").src = String(reader.result);
+            $("lookLogoChip").hidden = false;
+          };
+          reader.readAsDataURL(file);
+
+          function revert(msg) {
+            uploading = false;
+            look = revertTo;
+            updateLookActiveClasses();
+            $("lookHeroImg").classList.remove("dim");
+            $("lookLogoChip").hidden = true;
+            // heroOk is intentionally left untouched: it still reflects revertTo's
+            // real validity from before this attempt — Save stays gated on the QR
+            // that will actually ship, not on this failed logo attempt.
+            const b = $("lookScanBadge");
+            b.classList.remove("busy");
+            b.classList.add("bad");
+            b.textContent = msg;
+            refreshBar();
+          }
+
+          let png;
+          try {
+            png = await transcodeToPng(file, MAX_LOGO_DIM);
+          } catch {
+            revert("Couldn't read that image — try a different file.");
+            return;
+          }
+          try {
+            const r = await fetch("/api/oneshot/logo", { method: "POST", headers: { "content-type": "image/png" }, body: png });
+            const j = await r.json().catch(() => null);
+            if (r.ok && j && j.key) {
+              logoKey = j.key;
+              uploading = false;
+              look = "brand";
+              $("lookLogoChip").hidden = true;
+              updateLookActiveClasses();
+              refreshBar();
+              await refreshHero(); // swaps the hero to the real composited render
+            } else {
+              revert(r.status === 429
+                ? "Too many uploads — wait a bit and try again."
+                : (j && j.error) || "Couldn't use that image — try another.");
+            }
+          } catch {
+            revert("Network error — try again.");
+          }
+        });
+
+        $("lookRevert").onclick = () => {
+          look = saved.look;
+          colorsDark = saved.dark;
+          colorsLight = saved.light;
+          logoKey = saved.logoKey;
+          updateLookActiveClasses();
+          refreshHero();
+          $("lookBar").hidden = true;
+        };
+
+        $("lookSave").onclick = async () => {
+          const btn = $("lookSave");
+          const orig = btn.textContent;
+          btn.textContent = "Saving...";
+          btn.disabled = true;
+          const msg = $("lookMsg");
+          msg.textContent = "";
+          msg.className = "status-msg";
+          const body = {};
+          if (look === "brand" && logoKey) body.logoKey = logoKey;
+          else { body.dark = colorsDark; body.light = colorsLight; }
+          try {
+            const r = await fetch("/api/qr-look" + bq, {
+              method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+            });
+            if (r.ok) {
+              msg.textContent = "Saved — reloading…";
+              // A bare reload() re-requests the SAME deterministic QR image URLs —
+              // the vendor's own browser disk cache (not just the edge cache the
+              // save endpoint best-effort purges) could still show the pre-save
+              // look. ?lookSaved=<ts> makes the SSR append a one-time ?t= cache-
+              // buster to those srcs (see bustQ above) — a normal visit never
+              // carries this marker.
+              location.href = location.pathname + "?b=" + encodeURIComponent(pageId) + "&lookSaved=" + Date.now();
+              return;
+            }
+            const j = await r.json().catch(() => null);
+            msg.textContent = r.status === 401 ? "Session expired — reload to sign in." : (j && j.error ? j.error : "Save failed.");
+            msg.className = "status-msg error";
+          } catch {
+            msg.textContent = "Network error.";
+            msg.className = "status-msg error";
+          }
+          btn.textContent = orig;
+          btn.disabled = false;
+        };
+
+        updateLookActiveClasses();
+        refreshHero(); // shows the badge for the SSR'd initial hero immediately, matching /new and /oneshot
+      });
+
+      safe("manageBilling", () => {
+        const mb = $("manageBilling");
+        if (!mb) return;
+        mb.onclick = async () => {
+          const orig = mb.textContent;
+          mb.textContent = "Loading...";
+          mb.disabled = true;
+          try {
+            const r = await fetch("/api/billing-portal" + bq, { method: "POST" });
+            const j = await r.json();
+            if (r.ok && j.url) window.location = j.url;
+            else {
+              alert(j.error || "Could not open billing");
+              mb.textContent = orig;
+              mb.disabled = false;
+            }
+          } catch (e) {
+            alert("Network error.");
+            mb.textContent = orig;
+            mb.disabled = false;
+          }
+        };
+      });
+
+      // Cancel-at-period-end. On success the page reloads: the server has recorded
+      // the scheduled cancel (cancel_reason='user'), so the reloaded SSR shows the
+      // "cancels on <date>" banner and hides this button — and it survives further
+      // reloads (the old inline message vanished on refresh, reading as if the
+      // cancel had failed). "Manage billing" stays for card updates / re-activating.
+      safe("cancelSub", () => {
+        const cs = $("cancelSub");
+        if (!cs) return;
+        cs.onclick = async () => {
+          if (!confirm("Cancel your subscription? Your page stays live until the end of your current billing period, then it goes read-only.")) return;
+          const orig = cs.textContent;
+          cs.textContent = "Cancelling...";
+          cs.disabled = true;
+          try {
+            const r = await fetch("/api/cancel-subscription" + bq, { method: "POST" });
+            if (r.ok) { location.reload(); return; }
+            const j = await r.json().catch(() => ({}));
+            alert((j && j.error ? j.error : "Could not cancel") + " — email contact@stallco.de and we'll sort it out.");
+            cs.textContent = orig;
+            cs.disabled = false;
+          } catch (e) {
+            alert("Network error — email contact@stallco.de and we'll sort it out.");
+            cs.textContent = orig;
+            cs.disabled = false;
+          }
+        };
+      });
+
+      // Appearance: POST the accent (native color input, always #rrggbb) + base to
+      // /api/theme. On success reload so the SSR renders the just-saved theme back
+      // into the controls (the old handler flashed "Saved" but nothing round-tripped,
+      // so buyers couldn't tell it stuck).
+      safe("themeSave", () => {
+        const themeSave = $("themeSave");
+        if (!themeSave) return;
+        const accentEl = $("themeAccent"), bgEl = $("themeBg"),
+              bar = $("themeBar"), frame = $("themePreview"),
+              revertBtn = $("themeRevert"), matchBtn = $("themeMatch"),
+              tmsg = $("themeMsg");
+        const saved = { accent: accentEl.value, bg: bgEl.value };
+        const dirty = () => accentEl.value !== saved.accent || bgEl.value !== saved.bg;
+
+        // Preview-before-save (approved card 2026-07-19): every control change
+        // re-renders the REAL booth template with the PENDING theme via the
+        // existing /api/preview primitive — srcdoc, so no framing headers.
+        // Nothing touches the live page until Save.
+        let seq = 0, timer;
+        async function renderPreview() {
+          const s = ++seq;
+          try {
+            const r = await fetch("/api/preview", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                name: boothName, tagline: boothTagline,
+                links: links.map(toPayload).filter(Boolean),
+                themeAccent: accentEl.value, themeBg: bgEl.value,
+              }),
+            });
+            if (!r.ok) throw new Error("preview " + r.status);
+            const html = await r.text();
+            if (s === seq) frame.srcdoc = html; // slow response must not beat a newer one
+          } catch { /* preview is best-effort; Save still works */ }
+        }
+        function onThemeInput() {
+          bar.hidden = !dirty();
+          clearTimeout(timer);
+          timer = setTimeout(renderPreview, 400);
+        }
+        accentEl.addEventListener("input", onThemeInput);
+        bgEl.addEventListener("change", onThemeInput);
+        renderPreview(); // at-rest preview shows the saved theme
+
+        revertBtn.onclick = () => {
+          accentEl.value = saved.accent;
+          bgEl.value = saved.bg;
+          bar.hidden = true;
+          renderPreview();
+        };
+
+        if (matchBtn) matchBtn.onclick = async () => {
+          matchBtn.disabled = true;
+          tmsg.textContent = "";
+          tmsg.className = "status-msg";
+          try {
+            const r = await fetch("/api/theme-suggest" + bq);
+            const j = await r.json().catch(() => null);
+            if (r.ok && j && j.found) {
+              accentEl.value = j.accent;
+              if (j.bg) bgEl.value = j.bg;
+              onThemeInput();
+            } else {
+              tmsg.textContent = j && j.reason === "no_website"
+                ? "Add a website link first — that's where we read your colors."
+                : "Couldn't read confident colors from your website.";
+              tmsg.className = "status-msg error";
+            }
+          } catch {
+            tmsg.textContent = "Network error.";
+            tmsg.className = "status-msg error";
+          }
+          matchBtn.disabled = false;
+        };
+
+        themeSave.onclick = async () => {
+          const orig = themeSave.textContent;
+          themeSave.textContent = "Saving...";
+          themeSave.disabled = true;
+          tmsg.textContent = "";
+          tmsg.className = "status-msg";
+          try {
+            const r = await fetch("/api/theme" + bq, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ accent: accentEl.value, bg: bgEl.value }),
+            });
+            if (r.ok) {
+              tmsg.textContent = "Saved — reloading…";
+              location.reload();
+              return;
+            }
+            const j = await r.json().catch(() => null);
+            tmsg.textContent = r.status === 401
+              ? "Session expired — reload to sign in."
+              : (j && j.error ? j.error : "Save failed.");
+            tmsg.className = "status-msg error";
+            themeSave.textContent = orig;
+            themeSave.disabled = false;
+          } catch (e) {
+            tmsg.textContent = "Network error.";
+            tmsg.className = "status-msg error";
+            themeSave.textContent = orig;
+            themeSave.disabled = false;
+          }
+        };
+      });
+</script>
+  )}
+</Layout>

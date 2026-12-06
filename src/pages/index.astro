@@ -1,0 +1,161 @@
+---
+export const prerender = false;
+import Layout from '../layouts/Layout.astro';
+import { heroSidePx } from '../lib/qr-hero';
+
+// True intrinsic size of the served hero PNG (matrix version follows
+// HERO_TARGET, so never hardcode it here).
+const heroPx = heroSidePx();
+
+// AEO/SEO structured data. SoftwareApplication (with Offer nodes carrying the literal
+// prices) is what answer engines lift to state StallCode's price; Organization ties the
+// entity to 4KM LLC and the social/directory profiles. Additive only — nothing here
+// changes the rendered page. Keep prices in lockstep with the copy and /terms.
+// Canonical entity URL (founder decision 2026-07-07): the JSON-LD url/@id fields must
+// resolve to the ONE canonical marketing host so answer engines bind one strong entity.
+// email/support stays contact@stallco.de (that's the real support address).
+const site = "https://stallco.de";
+const ldApp = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "StallCode",
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Web",
+  url: site,
+  description:
+    "StallCode gives market-stall vendors one printable QR code that links to a page they can update anytime — payments, socials, and email signup.",
+  offers: [
+    {
+      "@type": "Offer",
+      name: "Booth subscription (monthly)",
+      price: "4.99",
+      priceCurrency: "USD",
+      description: "Hosted booth page + editable QR, billed monthly.",
+    },
+    {
+      "@type": "Offer",
+      name: "Booth subscription (yearly)",
+      price: "50.00",
+      priceCurrency: "USD",
+      description: "Hosted booth page + editable QR, billed yearly.",
+    },
+    {
+      "@type": "Offer",
+      name: "One-time static QR",
+      price: "2.99",
+      priceCurrency: "USD",
+      description: "Pay once for a static QR code that never expires. No subscription.",
+    },
+  ],
+  publisher: { "@type": "Organization", name: "4KM LLC" },
+};
+const ldOrg = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "StallCode",
+  legalName: "4KM LLC",
+  url: site,
+  email: "contact@stallco.de",
+  description:
+    "StallCode makes one printable, updatable QR code for market-stall, craft-fair, and farmers-market vendors in the US.",
+  // sameAs: add the directory/social profile URLs here once they're live (AlternativeTo,
+  // SaaSHub, Product Hunt, etc. — see docs/distribution-listings.md). Left empty on
+  // purpose: linking to profiles that don't exist yet would be a dangling claim.
+};
+---
+
+<Layout title="StallCode — The QR sign for market stalls" description="Print one QR code, update your links and offers anytime. Never reprint a laminated sign again. $50/year." poster>
+  <script type="application/ld+json" set:html={JSON.stringify(ldApp)} />
+  <script type="application/ld+json" set:html={JSON.stringify(ldOrg)} />
+
+  {/* One-screen poster (docs/brand.md: pages you look at never scroll).
+      The hero QR is a REAL StallCode — scanning it opens the live example
+      booth. Served by /api/hero-qr through the decode-gated rasterizer. */}
+  <div class="poster-hero">
+    <p class="eyebrow">For market stalls, booths &amp; pop-ups</p>
+    <h1>Print once.<br /><span>Never reprint.</span></h1>
+    <p class="sub">Payments, links, and specials—updated anytime from your phone.</p>
+    <a class="qr-card" href="/example" aria-label="Open the live example booth page">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="/api/hero-qr?theme=light" />
+        <img src="/api/hero-qr?theme=dark" width={heroPx} height={heroPx} alt="A styled, scannable StallCode QR code — scan it to open the live example booth page" />
+      </picture>
+      <span class="scanme">Scan me — I'm a real StallCode</span>
+    </a>
+    <a class="btn btn-primary cta" href="/new">Build your booth page</a>
+    <p class="trust">$50/yr flat · live in 2 minutes · cancel anytime · <a href="/oneshot">one QR only? $2.99 forever</a></p>
+  </div>
+</Layout>
+
+<style>
+  .poster-hero {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-evenly;
+    text-align: center;
+    gap: 4px;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  h1 {
+    font-size: clamp(34px, 9.5vw, 52px);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 1.06;
+    text-wrap: balance;
+  }
+  h1 span {
+    color: var(--accent-deep);
+  }
+  .sub {
+    font-size: clamp(15px, 1.2vw, 17px);
+    line-height: 1.5;
+    color: color-mix(in srgb, var(--text-main) 72%, var(--bg-color));
+    max-width: 52ch;
+    text-wrap: balance;
+  }
+  .qr-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 14px 10px;
+    background: var(--bg-raised);
+    border-radius: 20px;
+    box-shadow: 0 0 60px color-mix(in srgb, var(--accent) 26%, transparent),
+                inset 0 0 0 1px color-mix(in srgb, var(--accent-deep) 25%, transparent);
+  }
+  .qr-card img {
+    display: block;
+    width: min(52vw, 27dvh, 236px);
+    height: auto;
+    border-radius: 10px;
+  }
+  .scanme {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--accent-deep);
+  }
+  .cta {
+    width: 100%;
+    max-width: 380px;
+    border-radius: 999px;
+    font-size: 16px;
+  }
+  .trust {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .trust a {
+    color: var(--accent-deep);
+    font-weight: 600;
+  }
+</style>

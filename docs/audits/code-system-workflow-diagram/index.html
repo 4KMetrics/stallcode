@@ -1,0 +1,2625 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A code-grounded map of the StallCode system, workflows, function calls, and platform boundaries."
+    />
+    <title>StallCode — Code system map</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --page: #07131a;
+        --surface: #0d2029;
+        --surface-2: #122a35;
+        --surface-3: #173440;
+        --ink: #eef8f7;
+        --muted: #9cb6b8;
+        --line: #2a4a55;
+        --ocean: #4ab4d8;
+        --ocean-deep: #287da8;
+        --green: #58c7a0;
+        --gold: #e7b84c;
+        --coral: #ed846f;
+        --violet: #a98bf0;
+        --blue-soft: #183c4b;
+        --green-soft: #163b36;
+        --gold-soft: #3d331d;
+        --coral-soft: #452826;
+        --shadow: 0 28px 90px rgb(0 0 0 / 32%);
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background:
+          radial-gradient(
+            circle at 10% 0%,
+            rgb(40 125 168 / 20%),
+            transparent 33rem
+          ),
+          radial-gradient(
+            circle at 100% 25%,
+            rgb(88 199 160 / 10%),
+            transparent 32rem
+          ),
+          var(--page);
+        color: var(--ink);
+      }
+
+      a {
+        color: inherit;
+      }
+
+      a:focus-visible,
+      button:focus-visible {
+        outline: 3px solid var(--ocean);
+        outline-offset: 4px;
+      }
+
+      .page {
+        width: min(1560px, calc(100% - 28px));
+        margin: 24px auto;
+        overflow: hidden;
+        background: rgb(10 27 35 / 94%);
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        box-shadow: var(--shadow);
+      }
+
+      header,
+      main > section,
+      footer {
+        padding: clamp(34px, 5vw, 76px);
+      }
+
+      header {
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) minmax(280px, 0.7fr);
+        gap: 44px;
+        align-items: end;
+        border-bottom: 1px solid var(--line);
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        max-width: 960px;
+        margin: 16px 0 24px;
+        font-size: clamp(3rem, 7vw, 7rem);
+        letter-spacing: -0.07em;
+        line-height: 0.9;
+      }
+
+      h1 span {
+        display: block;
+        color: var(--ocean);
+      }
+
+      h2 {
+        margin-bottom: 12px;
+        font-size: clamp(2rem, 4vw, 4.3rem);
+        letter-spacing: -0.05em;
+        line-height: 0.98;
+      }
+
+      h3 {
+        margin-bottom: 8px;
+        font-size: 1.15rem;
+      }
+
+      .eyebrow,
+      .section-label,
+      .kind {
+        color: var(--ocean);
+        font-size: 0.76rem;
+        font-weight: 800;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+
+      .lede,
+      .section-copy {
+        max-width: 780px;
+        margin-bottom: 0;
+        color: var(--muted);
+        font-size: 1.08rem;
+        line-height: 1.62;
+      }
+
+      .verdict {
+        padding: 26px;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-left: 6px solid var(--ocean);
+        border-radius: 18px;
+      }
+
+      .verdict strong {
+        display: block;
+        margin-bottom: 10px;
+        font-size: 1.25rem;
+      }
+
+      .verdict p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.55;
+      }
+
+      .toc {
+        position: sticky;
+        z-index: 10;
+        top: 0;
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 14px clamp(20px, 5vw, 76px);
+        background: rgb(7 19 26 / 92%);
+        border-bottom: 1px solid var(--line);
+        backdrop-filter: blur(14px);
+      }
+
+      .toc a {
+        flex: 0 0 auto;
+        padding: 9px 14px;
+        color: var(--muted);
+        text-decoration: none;
+        border: 1px solid transparent;
+        border-radius: 999px;
+      }
+
+      .toc a:hover {
+        color: var(--ink);
+        background: var(--surface-2);
+        border-color: var(--line);
+      }
+
+      main > section {
+        border-bottom: 1px solid var(--line);
+        scroll-margin-top: 75px;
+      }
+
+      .section-head {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 32px;
+        margin-bottom: 34px;
+      }
+
+      .section-head .section-copy {
+        max-width: 520px;
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 24px;
+      }
+
+      .chip,
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-weight: 700;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+      }
+
+      .chip::before {
+        width: 20px;
+        border-top: 2px solid var(--ocean);
+        content: "";
+      }
+
+      .chip.async::before {
+        border-top-style: dashed;
+        border-color: var(--gold);
+      }
+
+      .chip.external::before {
+        border-top-style: dotted;
+        border-color: var(--violet);
+      }
+
+      .system-map {
+        display: grid;
+        grid-template-columns:
+          minmax(180px, 0.7fr) 40px minmax(340px, 1.4fr)
+          40px minmax(220px, 0.9fr);
+        gap: 16px;
+        align-items: stretch;
+      }
+
+      .map-column {
+        display: grid;
+        align-content: start;
+        gap: 12px;
+        padding: 18px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+      }
+
+      .map-column > strong {
+        color: var(--muted);
+        font-size: 0.75rem;
+        letter-spacing: 0.11em;
+        text-transform: uppercase;
+      }
+
+      .map-node {
+        padding: 16px;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+
+      .map-node.primary {
+        background: var(--blue-soft);
+        border-color: var(--ocean-deep);
+      }
+
+      .map-node.storage {
+        background: var(--green-soft);
+        border-color: #276b5d;
+      }
+
+      .map-node.external {
+        background: #292344;
+        border-color: #64559a;
+      }
+
+      .map-node strong,
+      .map-node span {
+        display: block;
+      }
+
+      .map-node span {
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: 0.84rem;
+        line-height: 1.4;
+      }
+
+      .map-arrow {
+        display: grid;
+        place-items: center;
+        color: var(--ocean);
+        font-size: 2rem;
+      }
+
+      .ingress {
+        margin-bottom: 12px;
+        padding: 18px;
+        background: var(--surface-3);
+        border: 1px solid var(--ocean-deep);
+        border-radius: 16px;
+      }
+
+      .ingress code,
+      .source,
+      .sequence {
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      }
+
+      .ingress code {
+        color: var(--ocean);
+      }
+
+      .layers {
+        display: grid;
+        gap: 12px;
+        max-width: 1100px;
+        margin: 38px auto 0;
+      }
+
+      .layer {
+        display: grid;
+        grid-template-columns: minmax(150px, 0.35fr) minmax(0, 1fr);
+        gap: 20px;
+        padding: 20px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+      }
+
+      .layer p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      .layer + .layer {
+        position: relative;
+      }
+
+      .layer + .layer::before {
+        position: absolute;
+        top: -19px;
+        left: 50%;
+        color: var(--ocean);
+        content: "↓";
+      }
+
+      .workflow-grid {
+        display: grid;
+        gap: 24px;
+      }
+
+      .workflow {
+        padding: clamp(22px, 3vw, 34px);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+      }
+
+      .workflow-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 22px;
+        align-items: start;
+        margin-bottom: 24px;
+      }
+
+      .workflow-head p {
+        max-width: 760px;
+        margin-bottom: 0;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      .sequence {
+        padding: 12px 14px;
+        color: var(--ocean);
+        font-size: 0.78rem;
+        background: #07161d;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+
+      .flow {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(205px, 1fr);
+        gap: 34px;
+        overflow-x: auto;
+        margin: 0;
+        padding: 4px 4px 18px;
+        list-style: none;
+      }
+
+      .flow li {
+        position: relative;
+        min-height: 166px;
+        padding: 17px;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--ocean);
+        border-radius: 14px;
+      }
+
+      .flow li::after {
+        position: absolute;
+        top: 48%;
+        right: -28px;
+        color: var(--ocean);
+        font-size: 1.35rem;
+        content: "→";
+      }
+
+      .flow li:last-child::after {
+        display: none;
+      }
+
+      .flow li[data-kind="async"] {
+        border-top-color: var(--gold);
+      }
+
+      .flow li[data-kind="async"]::after {
+        color: var(--gold);
+        content: "⇢";
+      }
+
+      .flow li[data-kind="external"] {
+        border-top-color: var(--violet);
+      }
+
+      .flow li[data-kind="external"]::after {
+        color: var(--violet);
+        content: "↝";
+      }
+
+      .flow li[data-kind="storage"] {
+        border-top-color: var(--green);
+      }
+
+      .flow strong,
+      .flow span,
+      .flow small {
+        display: block;
+      }
+
+      .flow strong {
+        margin: 12px 0 8px;
+        font-size: 1rem;
+        line-height: 1.3;
+      }
+
+      .flow span {
+        color: var(--muted);
+        font-size: 0.84rem;
+        line-height: 1.45;
+      }
+
+      .source {
+        margin-top: 13px;
+        color: #b9d8dc;
+        font-size: 0.7rem;
+        text-decoration: none;
+      }
+
+      .source:hover {
+        color: var(--ocean);
+        text-decoration: underline;
+      }
+
+      .notes {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .note {
+        padding: 15px;
+        color: var(--muted);
+        font-size: 0.86rem;
+        line-height: 1.45;
+        background: #0a1a21;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+
+      .note strong {
+        display: block;
+        margin-bottom: 5px;
+        color: var(--ink);
+      }
+
+      .note.warning {
+        background: var(--gold-soft);
+        border-color: #6f5b29;
+      }
+
+      .note.risk {
+        background: var(--coral-soft);
+        border-color: #74413c;
+      }
+
+      .fanout {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 18px;
+      }
+
+      .fanout > div {
+        padding: 16px;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--green);
+        border-radius: 14px;
+      }
+
+      .fanout p {
+        margin-bottom: 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+        line-height: 1.45;
+      }
+
+      .jobs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 20px;
+      }
+
+      .job {
+        padding: 18px;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--gold);
+        border-radius: 14px;
+      }
+
+      .job p {
+        margin-bottom: 8px;
+        color: var(--muted);
+        font-size: 0.86rem;
+        line-height: 1.45;
+      }
+
+      .assessment {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .assessment article {
+        padding: 22px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+      }
+
+      .assessment article:nth-child(1) {
+        border-top: 5px solid var(--green);
+      }
+
+      .assessment article:nth-child(2) {
+        border-top: 5px solid var(--gold);
+      }
+
+      .assessment article:nth-child(3) {
+        border-top: 5px solid var(--coral);
+      }
+
+      .assessment p,
+      .assessment li {
+        color: var(--muted);
+        line-height: 1.55;
+      }
+
+      .assessment ul {
+        margin: 12px 0 0;
+        padding-left: 20px;
+      }
+
+      .function-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+
+      .function-table th,
+      .function-table td {
+        padding: 14px 16px;
+        text-align: left;
+        vertical-align: top;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .function-table th {
+        color: var(--ocean);
+        font-size: 0.75rem;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+
+      .function-table td {
+        color: var(--muted);
+        line-height: 1.45;
+      }
+
+      .function-table code {
+        color: var(--ink);
+      }
+
+      footer {
+        color: var(--muted);
+        line-height: 1.55;
+      }
+
+      footer strong {
+        color: var(--ink);
+      }
+
+      @media (max-width: 1050px) {
+        header,
+        .section-head {
+          display: block;
+        }
+
+        .verdict,
+        .section-head .section-copy {
+          margin-top: 28px;
+        }
+
+        .system-map {
+          grid-template-columns: 1fr;
+        }
+
+        .map-arrow {
+          transform: rotate(90deg);
+        }
+
+        .notes,
+        .fanout,
+        .jobs,
+        .assessment {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      @media (max-width: 680px) {
+        .page {
+          width: 100%;
+          margin: 0;
+          border-radius: 0;
+        }
+
+        .workflow-head,
+        .layer {
+          grid-template-columns: 1fr;
+        }
+
+        .sequence {
+          margin-top: 12px;
+        }
+
+        .notes,
+        .fanout,
+        .jobs,
+        .assessment {
+          grid-template-columns: 1fr;
+        }
+
+        .function-table {
+          font-size: 0.82rem;
+        }
+
+        .function-table th,
+        .function-table td {
+          padding: 11px 9px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <div>
+          <p class="eyebrow">
+            Verified against <code>44d4f22</code> · 4 August 2026
+          </p>
+          <h1>StallCode <span>code system map</span></h1>
+          <p class="lede">
+            The system as it is written today: one Cloudflare Worker running an
+            Astro modular monolith, with workflow-by-workflow function calls and
+            explicit storage, background, and vendor boundaries.
+          </p>
+        </div>
+        <aside class="verdict">
+          <strong>Current architecture</strong>
+          <p>
+            Browser and provider events enter route handlers. Routes call shared
+            domain helpers, then concrete Cloudflare or vendor SDKs. D1 is the
+            source of truth; KV and Cache API accelerate reads; R2 holds logo
+            assets.
+          </p>
+        </aside>
+      </header>
+
+      <nav class="toc" aria-label="Diagram sections">
+        <a href="#system">System</a>
+        <a href="#public">Public</a>
+        <a href="#purchase">Purchase</a>
+        <a href="#auth">Identity</a>
+        <a href="#dashboard">Dashboard</a>
+        <a href="#account">Account</a>
+        <a href="#qr">QR</a>
+        <a href="#oneshot">One-shot</a>
+        <a href="#operations">Operations</a>
+        <a href="#structure">Code structure</a>
+      </nav>
+
+      <main>
+        <section id="system">
+          <div class="section-head">
+            <div>
+              <p class="section-label">01 · System context</p>
+              <h2>One deployable, several boundaries</h2>
+            </div>
+            <p class="section-copy">
+              This is not a microservice estate. Pages, APIs, jobs, and shared
+              code ship together as one Worker. External systems interact
+              through HTTP callbacks, hosted checkout, email, logs, and
+              scheduled automation.
+            </p>
+          </div>
+
+          <div class="legend" aria-label="Connection legend">
+            <span class="chip">awaited/direct</span>
+            <span class="chip async">background / waitUntil</span>
+            <span class="chip external">external callback or handoff</span>
+          </div>
+
+          <div class="system-map" style="margin-top: 26px">
+            <div class="map-column">
+              <strong>Actors and triggers</strong>
+              <div class="map-node">
+                <strong>Customer browser</strong
+                ><span>Scans booth QR, opens links, saves contact</span>
+              </div>
+              <div class="map-node">
+                <strong>Vendor browser</strong
+                ><span>Publishes, signs in, edits, downloads</span>
+              </div>
+              <div class="map-node external">
+                <strong>Stripe</strong
+                ><span>Hosted checkout, billing portal, webhooks</span>
+              </div>
+              <div class="map-node external">
+                <strong>Cloudflare / GitHub</strong
+                ><span>Cron triggers and backup workflow</span>
+              </div>
+            </div>
+            <div class="map-arrow" aria-hidden="true">→</div>
+            <div class="map-column">
+              <strong>Cloudflare Worker: stallcode</strong>
+              <div class="ingress">
+                <code>stallco.de/*</code> → <code>worker.fetch()</code> →
+                <code>astro.fetch()</code> → security headers
+              </div>
+              <div class="map-node primary">
+                <strong>Astro pages</strong
+                ><span
+                  ><code>/new</code>, <code>/app</code>, <code>/:slug</code>,
+                  checkout return, one-shot</span
+                >
+              </div>
+              <div class="map-node primary">
+                <strong>API routes</strong
+                ><span
+                  >Auth, publish, links, theme, QR, billing, webhook,
+                  admin</span
+                >
+              </div>
+              <div class="map-node primary">
+                <strong>Shared libraries</strong
+                ><span
+                  >Validation, rendering, auth, provisioning, QR, email, jobs,
+                  telemetry</span
+                >
+              </div>
+              <div class="map-node primary">
+                <strong>Scheduled entry</strong
+                ><span
+                  ><code>worker.scheduled()</code> →
+                  <code>runScheduled()</code> → job registry</span
+                >
+              </div>
+            </div>
+            <div class="map-arrow" aria-hidden="true">→</div>
+            <div class="map-column">
+              <strong>State and services</strong>
+              <div class="map-node storage">
+                <strong>D1</strong
+                ><span
+                  >Users, booths, links, purchases, auth tokens, scans,
+                  reminders</span
+                >
+              </div>
+              <div class="map-node storage">
+                <strong>KV + Cache API</strong
+                ><span
+                  >Rendered booths, handoffs, rate limits, QR response
+                  cache</span
+                >
+              </div>
+              <div class="map-node storage">
+                <strong>R2</strong
+                ><span
+                  >Pending and saved PNG logo assets; encrypted D1 backups</span
+                >
+              </div>
+              <div class="map-node external">
+                <strong>Stripe + Resend</strong
+                ><span
+                  >Money, subscriptions, customer portal, transactional
+                  email</span
+                >
+              </div>
+              <div class="map-node external">
+                <strong>Grafana Cloud Loki</strong
+                ><span>Application events sent by <code>emit()</code></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="layers" aria-label="Code dependency layers">
+            <div class="layer">
+              <strong>Routes and pages</strong>
+              <p>
+                <code>src/pages/**</code> and <code>src/worker.ts</code> receive
+                browser, provider, admin, and cron inputs.
+              </p>
+            </div>
+            <div class="layer">
+              <strong>Shared application code</strong>
+              <p>
+                <code>src/lib/**</code> centralizes repeatable rules: auth,
+                validation, provisioning, rendering, QR generation, jobs, and
+                email.
+              </p>
+            </div>
+            <div class="layer">
+              <strong>Concrete adapters</strong>
+              <p>
+                <code>Env</code>, D1, KV, R2, Cache API, Stripe SDK, Resend
+                HTTP, Cloudflare API, and Grafana Loki are called directly.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="public">
+          <div class="section-head">
+            <div>
+              <p class="section-label">02 · Public workflows</p>
+              <h2>Scan, render, count, export</h2>
+            </div>
+            <p class="section-copy">
+              The booth read path is cache-first. Scan persistence is
+              deliberately moved off the response path.
+            </p>
+          </div>
+
+          <div class="workflow-grid">
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Customer scans a booth QR</h3>
+                  <p>
+                    KV serves the normal path; D1 and the renderer repair a
+                    missing cache entry.
+                  </p>
+                </div>
+                <div class="sequence">
+                  GET /:slug → KV → D1 fallback → HTML + async scan
+                </div>
+              </div>
+              <ol class="flow">
+                <li>
+                  <span class="kind">Ingress</span
+                  ><strong><code>worker.fetch()</code></strong
+                  ><span
+                    >Delegates <code>stallco.de</code> requests to Astro, then
+                    applies response security headers.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/worker.ts#L45"
+                    >src/worker.ts:45</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Route</span
+                  ><strong><code>[slug].GET()</code></strong
+                  ><span
+                    >Lowercases slug and asks KV for
+                    <code>page:v3:&lt;slug&gt;</code>.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/%5Bslug%5D.ts#L20"
+                    >src/pages/[slug].ts:20</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">Cache miss only</span
+                  ><strong>D1 read + <code>renderBoothHtml()</code></strong
+                  ><span
+                    >Loads booth and link blocks, renders HTML, repopulates
+                    KV.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/render.ts#L359"
+                    >src/lib/render.ts:359</a
+                  >
+                </li>
+                <li data-kind="async">
+                  <span class="kind">waitUntil</span
+                  ><strong><code>logScan()</code></strong
+                  ><span
+                    >Resolves page id and inserts
+                    <code>scan_events</code> without delaying HTML.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/%5Bslug%5D.ts#L6"
+                    >src/pages/[slug].ts:6</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Response</span><strong>Booth HTML</strong
+                  ><span
+                    >Active and read-only booths render; offline booths return
+                    404.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/%5Bslug%5D.ts#L24"
+                    >src/pages/[slug].ts:24</a
+                  >
+                </li>
+              </ol>
+              <div class="notes">
+                <div class="note">
+                  <strong>Source of truth</strong>D1. KV contains versioned
+                  rendered HTML and self-heals the current renderer generation
+                  on a miss.
+                </div>
+                <div class="note">
+                  <strong>Failure isolation</strong>Scan insert failure emits
+                  telemetry but does not fail the customer page.
+                </div>
+                <div class="note warning">
+                  <strong>Counting boundary</strong>A browser/shared cache hit
+                  that never reaches the Worker cannot create a scan event.
+                </div>
+              </div>
+            </article>
+
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Customer saves the contact</h3>
+                  <p>
+                    The vCard is built at request time from the contact link
+                    stored in D1.
+                  </p>
+                </div>
+                <div class="sequence">
+                  GET /:slug.vcf → validate → D1 join → formatVCard()
+                </div>
+              </div>
+              <ol class="flow">
+                <li>
+                  <span class="kind">Booth link</span
+                  ><strong><code>/:slug.vcf</code></strong
+                  ><span
+                    >The rendered Card row points to the public vCard
+                    route.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/render.ts#L336"
+                    >src/lib/render.ts:336</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Route</span
+                  ><strong><code>[slug].vcf.GET()</code></strong
+                  ><span>Normalizes and validates the requested slug.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/%5Bslug%5D.vcf.ts#L17"
+                    >src/pages/[slug].vcf.ts:17</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">D1 read</span
+                  ><strong>Booth + contact join</strong
+                  ><span
+                    >Requires active/read-only status and one contact link
+                    block.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/%5Bslug%5D.vcf.ts#L21"
+                    >src/pages/[slug].vcf.ts:21</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Shared boundary</span
+                  ><strong><code>validateLinkBlock()</code></strong
+                  ><span
+                    >Calls <code>validateContactBlock()</code> on parsed
+                    payload.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/contact-validation.ts#L15"
+                    >src/lib/contact-validation.ts:15</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Formatter</span
+                  ><strong><code>formatVCard()</code></strong
+                  ><span
+                    >Escapes text, folds UTF-8 lines, returns a vCard
+                    attachment.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/vcard.ts#L40"
+                    >src/lib/vcard.ts:40</a
+                  >
+                </li>
+              </ol>
+              <div class="notes">
+                <div class="note risk">
+                  <strong>Current name behavior</strong
+                  ><code>formatVCard()</code> writes one composite
+                  <code>name</code> into the vCard surname slot. The reported
+                  first/last-name bug is visible here.
+                </div>
+                <div class="note">
+                  <strong>No scan count</strong>Downloading the vCard does not
+                  insert a scan event.
+                </div>
+                <div class="note">
+                  <strong>No cache</strong>The vCard reads D1 and responds with
+                  <code>no-store</code>.
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="purchase">
+          <div class="section-head">
+            <div>
+              <p class="section-label">03 · Subscription workflow</p>
+              <h2>Draft to paid booth</h2>
+            </div>
+            <p class="section-copy">
+              The browser handoff and Stripe webhook are separate paths.
+              Provisioning is shared and intended to be idempotent.
+            </p>
+          </div>
+
+          <div class="workflow-grid">
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Create checkout and reserve the slug</h3>
+                  <p>
+                    The draft snapshot is placed in KV before the browser leaves
+                    for Stripe.
+                  </p>
+                </div>
+                <div class="sequence">
+                  /new → /api/publish → KV handoff → Stripe → D1 reservation
+                </div>
+              </div>
+              <ol class="flow">
+                <li>
+                  <span class="kind">Browser</span><strong>Publish CTA</strong
+                  ><span
+                    >Checks availability, then posts slug, draft snapshot, and
+                    plan.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/new.astro#L1392"
+                    >src/pages/new.astro:1392</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Route</span
+                  ><strong><code>publish.POST()</code></strong
+                  ><span
+                    >Caps body and validates links, slug, availability, look,
+                    and rate limit.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/publish.ts#L16"
+                    >src/pages/api/publish.ts:16</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">KV write</span
+                  ><strong><code>handoff:&lt;uuid&gt;</code></strong
+                  ><span>Stores the complete draft snapshot for 24 hours.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/publish.ts#L97"
+                    >src/pages/api/publish.ts:97</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Stripe SDK</span
+                  ><strong><code>createBoothCheckout()</code></strong
+                  ><span
+                    >Creates a hosted subscription session with handoff
+                    metadata.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/stripe.ts#L18"
+                    >src/lib/stripe.ts:18</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">D1 write</span
+                  ><strong>Slug reservation</strong
+                  ><span
+                    >Conditionally inserts the token, slug, and Stripe
+                    session.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/publish.ts#L119"
+                    >src/pages/api/publish.ts:119</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Human handoff</span
+                  ><strong>Stripe Checkout</strong
+                  ><span
+                    >Browser navigates to hosted payment; cancel returns to
+                    <code>/new</code>.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/new.astro#L1443"
+                    >src/pages/new.astro:1443</a
+                  >
+                </li>
+              </ol>
+            </article>
+
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Stripe provisions the booth</h3>
+                  <p>
+                    The webhook verifies the raw event, then the shared
+                    provisioner commits the durable account and booth state.
+                  </p>
+                </div>
+                <div class="sequence">
+                  Stripe webhook → provisionFromCheckout() → D1 + qrLook →
+                  sendClaimEmail(saved look) → Resend
+                </div>
+              </div>
+              <ol class="flow">
+                <li data-kind="external">
+                  <span class="kind">Callback</span
+                  ><strong><code>webhook.POST()</code></strong
+                  ><span
+                    >Verifies Stripe signature and selects the booth checkout
+                    branch.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/webhooks/stripe.ts#L11"
+                    >src/pages/api/webhooks/stripe.ts:11</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Shared service</span
+                  ><strong><code>provisionFromCheckout()</code></strong
+                  ><span
+                    >Checks purchase replay, reservation, snapshot, and user
+                    identity; returns the normalized QR look persisted to
+                    D1.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/provision.ts#L112"
+                    >src/lib/provision.ts:112</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">Atomic D1 batch</span
+                  ><strong>User + booth + purchase + links</strong
+                  ><span
+                    >Inserts core rows and deletes the slug reservation.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/provision.ts#L170"
+                    >src/lib/provision.ts:170</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">Cache materialization</span
+                  ><strong><code>renderBoothHtml()</code> → KV</strong
+                  ><span
+                    >Writes the public page when a valid handoff snapshot
+                    exists.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/provision.ts#L219"
+                    >src/lib/provision.ts:219</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Email</span
+                  ><strong><code>sendClaimEmail()</code></strong
+                  ><span
+                    >Creates a single-use claim token and renders PNG/PDF
+                    attachments from the returned saved look.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/webhooks/stripe.ts#L140"
+                    >src/pages/api/webhooks/stripe.ts:140</a
+                  >
+                </li>
+              </ol>
+              <div class="notes">
+                <div class="note">
+                  <strong>Saved-look contract</strong
+                  ><code>ProvisionResult.qrLook</code> carries the same
+                  normalized style, colors, or logo key written to D1; the
+                  webhook does not independently reconstruct it.
+                </div>
+                <div class="note">
+                  <strong>Idempotency</strong
+                  ><code>purchases.stripe_session_id</code> short-circuits
+                  webhook and return-path replays.
+                </div>
+                <div class="note warning">
+                  <strong>Recovery ledger</strong>Missing reservation or usable
+                  identity writes <code>paid_unfulfilled</code> for operations
+                  follow-up.
+                </div>
+                <div class="note risk">
+                  <strong>Current race</strong>If checkout return provisions
+                  first, the later webhook sees a replay and does not create the
+                  claim email.
+                </div>
+              </div>
+            </article>
+
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Checkout return creates provisional access</h3>
+                  <p>
+                    The browser path independently verifies payment and can call
+                    the same provisioner before minting a one-time provisional
+                    session.
+                  </p>
+                </div>
+                <div class="sequence">
+                  /checkout/return → Stripe retrieve → provision → instant_grant
+                  → session
+                </div>
+              </div>
+              <ol class="flow">
+                <li>
+                  <span class="kind">Route</span
+                  ><strong>Checkout return <code>GET</code></strong
+                  ><span>Accepts the Stripe <code>session_id</code>.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/checkout/return.ts#L8"
+                    >src/pages/checkout/return.ts:8</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Stripe read</span
+                  ><strong><code>ownerFromCheckoutSession()</code></strong
+                  ><span
+                    >Retrieves the session, requires paid status, extracts
+                    metadata.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/checkout-session.ts#L16"
+                    >src/lib/checkout-session.ts:16</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Shared service</span
+                  ><strong><code>provisionFromCheckout()</code></strong
+                  ><span>Runs the same idempotent D1/KV provision path.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/provision.ts#L112"
+                    >src/lib/provision.ts:112</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">Atomic D1 update</span
+                  ><strong>Consume <code>instant_grant</code></strong
+                  ><span
+                    >Allows provisional access only once for a newly created
+                    account.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/checkout-session.ts#L50"
+                    >src/lib/checkout-session.ts:50</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Session</span
+                  ><strong><code>createSession(provisional)</code></strong
+                  ><span
+                    >Sets <code>__Host-session</code> and redirects to
+                    <code>/app?welcome=1</code>.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/auth.ts#L68"
+                    >src/lib/auth.ts:68</a
+                  >
+                </li>
+              </ol>
+            </article>
+          </div>
+        </section>
+
+        <section id="auth">
+          <div class="section-head">
+            <div>
+              <p class="section-label">04 · Identity workflows</p>
+              <h2>Claim once, or sign in by OTP</h2>
+            </div>
+            <p class="section-copy">
+              Both verified paths invalidate provisional access, stamp Terms
+              acceptance, and mint a signed session.
+            </p>
+          </div>
+
+          <div class="workflow-grid">
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Email claim link</h3>
+                  <p>
+                    The GET is inert so email scanners cannot consume the token;
+                    only the human POST burns it.
+                  </p>
+                </div>
+                <div class="sequence">
+                  email GET → confirmation POST → atomic token delete → verified
+                  cookie
+                </div>
+              </div>
+              <ol class="flow">
+                <li data-kind="external">
+                  <span class="kind">Resend / human</span
+                  ><strong>Claim URL</strong
+                  ><span
+                    >GET renders a confirmation form without validating the
+                    token.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/claim.ts#L36"
+                    >src/pages/api/claim.ts:36</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Route</span
+                  ><strong><code>claim.POST()</code></strong
+                  ><span>Hashes the submitted token.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/claim.ts#L46"
+                    >src/pages/api/claim.ts:46</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">D1 mutation</span
+                  ><strong>Delete token returning user</strong
+                  ><span
+                    >Atomic, purpose-scoped, expiry-checked, and
+                    single-use.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/claim.ts#L51"
+                    >src/pages/api/claim.ts:51</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Auth helpers</span
+                  ><strong>Epoch + ToS + <code>createSession()</code></strong
+                  ><span
+                    >Invalidates provisional sessions and creates a 180-day
+                    verified session.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/auth.ts#L140"
+                    >src/lib/auth.ts:140</a
+                  >
+                </li>
+              </ol>
+            </article>
+
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>OTP sign-in</h3>
+                  <p>
+                    Unknown emails receive the same response. KV throttles sends
+                    and guesses; D1 holds encrypted, expiring codes.
+                  </p>
+                </div>
+                <div class="sequence">
+                  send POST → requestOtp() → Resend → verifyOtp() → verified
+                  cookie
+                </div>
+              </div>
+              <ol class="flow">
+                <li>
+                  <span class="kind">Route</span
+                  ><strong><code>otp/send.POST()</code></strong
+                  ><span
+                    >Validates format, checks user existence, hashes email for
+                    KV rate limiting.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/auth/otp/send.ts#L12"
+                    >src/pages/api/auth/otp/send.ts:12</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Shared service</span
+                  ><strong><code>requestOtp()</code></strong
+                  ><span
+                    >Reuses a live encrypted code or creates, hashes, encrypts,
+                    and stores a new one.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/otp.ts#L53"
+                    >src/lib/otp.ts:53</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Resend</span
+                  ><strong><code>sendOtpEmail()</code></strong
+                  ><span
+                    >Sends the six-digit code to the known account email.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/email.ts#L308"
+                    >src/lib/email.ts:308</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Verify route</span
+                  ><strong><code>otp/verify.POST()</code></strong
+                  ><span
+                    >Applies a separate guess throttle, then calls
+                    <code>verifyOtp()</code>.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/auth/otp/verify.ts#L12"
+                    >src/pages/api/auth/otp/verify.ts:12</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">D1 + cookie</span
+                  ><strong>Burn code and mint session</strong
+                  ><span
+                    >Bumps provisional epoch, stamps ToS, creates verified
+                    cookie; releases code if minting fails.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/otp.ts#L93"
+                    >src/lib/otp.ts:93</a
+                  >
+                </li>
+              </ol>
+              <div class="notes">
+                <div class="note">
+                  <strong>Enumeration control</strong>Malformed, unknown, and
+                  send-throttled email all return <code>{ok:true}</code>.
+                </div>
+                <div class="note warning">
+                  <strong>UI behavior</strong>The browser checks fetch rejection
+                  but not <code>response.ok</code>; a server 500 can still
+                  advance to code entry.
+                </div>
+                <div class="note">
+                  <strong>Session validation</strong
+                  ><code>resolveSession()</code> checks signature, expiry, user
+                  existence, and the correct session epoch.
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="dashboard">
+          <div class="section-head">
+            <div>
+              <p class="section-label">05 · Vendor dashboard</p>
+              <h2>Load once, then edit through APIs</h2>
+            </div>
+            <p class="section-copy">
+              The server-rendered dashboard reads identity, booths, links, and
+              scan totals. Client controls then call focused API routes.
+            </p>
+          </div>
+
+          <article class="workflow">
+            <div class="workflow-head">
+              <div>
+                <h3>Dashboard server render</h3>
+                <p>
+                  Invalid sessions render the sign-in state; valid sessions
+                  select only an owned booth.
+                </p>
+              </div>
+              <div class="sequence">
+                GET /app → resolveSession() → D1 booths/links/scans → HTML
+              </div>
+            </div>
+            <ol class="flow">
+              <li>
+                <span class="kind">SSR page</span
+                ><strong><code>/app</code></strong
+                ><span>Reads <code>__Host-session</code>.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/app/index.astro#L10"
+                  >src/pages/app/index.astro:10</a
+                >
+              </li>
+              <li>
+                <span class="kind">Auth</span
+                ><strong><code>resolveSession()</code></strong
+                ><span
+                  >Verifies HMAC and expiry, then checks D1 session
+                  epochs.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/auth.ts#L110"
+                  >src/lib/auth.ts:110</a
+                >
+              </li>
+              <li data-kind="storage">
+                <span class="kind">D1 reads</span
+                ><strong>Booths + links + scans</strong
+                ><span
+                  >Loads owned pages, ordered blocks, aggregates, and today's
+                  raw count.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/app/index.astro#L20"
+                  >src/pages/app/index.astro:20</a
+                >
+              </li>
+              <li>
+                <span class="kind">Browser fan-out</span
+                ><strong>QR images and preview</strong
+                ><span
+                  >Client independently requests QR renders and the booth
+                  preview after HTML arrives.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/app/index.astro#L1588"
+                  >src/pages/app/index.astro:1588</a
+                >
+              </li>
+            </ol>
+          </article>
+
+          <div class="fanout" aria-label="Dashboard edit APIs">
+            <div>
+              <h3>Links and contact</h3>
+              <p>
+                <code>/api/links</code> → auth →
+                <code>validateLinkBlocks()</code> →
+                <code>selectUserPageId()</code> → D1 batch → render → KV →
+                background Cloudflare purge.
+              </p>
+              <a
+                class="source"
+                href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/links.ts#L9"
+                >src/pages/api/links.ts:9</a
+              >
+            </div>
+            <div>
+              <h3>Booth theme</h3>
+              <p>
+                <code>/api/theme</code> → auth → color/base validation → owned
+                page → D1 update → current links → render → KV → purge.
+              </p>
+              <a
+                class="source"
+                href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/theme.ts#L12"
+                >src/pages/api/theme.ts:12</a
+              >
+            </div>
+            <div>
+              <h3>QR look</h3>
+              <p>
+                <code>/api/qr-look</code> → auth → owned page →
+                <code>validateQrLook()</code> → D1 update → background Cache API
+                key deletion.
+              </p>
+              <a
+                class="source"
+                href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/qr-look.ts#L15"
+                >src/pages/api/qr-look.ts:15</a
+              >
+            </div>
+          </div>
+
+          <div class="notes">
+            <div class="note">
+              <strong>Shared ownership check</strong
+              ><code>selectUserPageId()</code> rejects foreign booth ids and
+              chooses the subscribed/newest owned fallback.
+            </div>
+            <div class="note">
+              <strong>D1 before cache</strong>Link and theme saves commit
+              source-of-truth state before rewriting KV; a KV failure still
+              returns success and queues a retry.
+            </div>
+            <div class="note warning">
+              <strong>Different invalidation</strong>QR-look save does not
+              rewrite booth KV. It deletes three hot Cache API keys in the
+              current colo; other colos age out.
+            </div>
+          </div>
+        </section>
+
+        <section id="account">
+          <div class="section-head">
+            <div>
+              <p class="section-label">06 · Account lifecycle</p>
+              <h2>Billing, cancellation, and deletion</h2>
+            </div>
+            <p class="section-copy">
+              Stripe remains the billing source of truth. D1 carries the local
+              booth state, while the administrative deletion path erases local
+              identity and content.
+            </p>
+          </div>
+
+          <div class="workflow-grid">
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Open the Stripe billing portal</h3>
+                  <p>
+                    The selected booth is resolved through the same ownership
+                    helper used by dashboard edits.
+                  </p>
+                </div>
+                <div class="sequence">
+                  /app → billing portal API → owned booth → Stripe portal → /app
+                </div>
+              </div>
+              <ol class="flow">
+                <li>
+                  <span class="kind">Dashboard</span
+                  ><strong>Manage billing</strong
+                  ><span
+                    >Posts the currently displayed booth id as
+                    <code>?b=</code>.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/app/index.astro#L1791"
+                    >src/pages/app/index.astro:1791</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Route</span
+                  ><strong><code>billingPortal.POST()</code></strong
+                  ><span
+                    >Calls <code>readSessionCookie()</code> and
+                    <code>resolveSession()</code>.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/billing-portal.ts#L10"
+                    >src/pages/api/billing-portal.ts:10</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">D1 reads</span
+                  ><strong><code>selectUserPageId()</code></strong
+                  ><span
+                    >Validates ownership, then loads the booth subscription
+                    id.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/page-select.ts#L14"
+                    >src/lib/page-select.ts:14</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Stripe SDK</span
+                  ><strong><code>createBillingPortalSession()</code></strong
+                  ><span
+                    >Retrieves the subscription/customer and creates a portal
+                    session returning to <code>/app</code>.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/stripe.ts#L126"
+                    >src/lib/stripe.ts:126</a
+                  >
+                </li>
+              </ol>
+            </article>
+
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Cancel at period end</h3>
+                  <p>
+                    The API schedules cancellation in Stripe immediately; the
+                    booth changes state only when Stripe sends the final
+                    deletion callback.
+                  </p>
+                </div>
+                <div class="sequence">
+                  cancel API → Stripe schedule → D1 marker → later webhook →
+                  read-only
+                </div>
+              </div>
+              <ol class="flow">
+                <li>
+                  <span class="kind">Route</span
+                  ><strong><code>cancel.POST()</code></strong
+                  ><span
+                    >Authenticates, resolves owned booth, and loads subscription
+                    id.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/cancel-subscription.ts#L13"
+                    >src/pages/api/cancel-subscription.ts:13</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Stripe SDK</span
+                  ><strong><code>subscriptions.update()</code></strong
+                  ><span>Sets <code>cancel_at_period_end=true</code>.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/cancel-subscription.ts#L32"
+                    >src/pages/api/cancel-subscription.ts:32</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">Best-effort D1</span
+                  ><strong>Record cancel marker</strong
+                  ><span
+                    >Writes <code>cancel_reason='user'</code> so dashboard state
+                    survives reload.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/cancel-subscription.ts#L40"
+                    >src/pages/api/cancel-subscription.ts:40</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Later callback</span
+                  ><strong><code>customer.subscription.deleted</code></strong
+                  ><span
+                    >Webhook calls
+                    <code>applySubscriptionDeleted()</code>.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/webhooks/stripe.ts#L167"
+                    >webhooks/stripe.ts:167</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">D1 lifecycle</span
+                  ><strong>Booth becomes read-only</strong
+                  ><span
+                    >Sets expiry and user/payment cancellation reason; public
+                    page remains live.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/provision.ts#L88"
+                    >src/lib/provision.ts:88</a
+                  >
+                </li>
+              </ol>
+              <div class="notes">
+                <div class="note">
+                  <strong>Renewal recovery</strong
+                  ><code>invoice.paid</code> calls
+                  <code>applyInvoicePaid()</code>, extends expiry, revives
+                  read-only booths, and clears lapse markers.
+                </div>
+                <div class="note">
+                  <strong>Public availability</strong>No KV deletion occurs at
+                  lapse; cancellation disables editing before lifecycle archival
+                  removes the page later.
+                </div>
+                <div class="note warning">
+                  <strong>Error policy</strong>A missing Stripe resource is
+                  treated as idempotent success; other provider failures emit
+                  telemetry and return 503.
+                </div>
+              </div>
+            </article>
+
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Operator performs GDPR deletion</h3>
+                  <p>
+                    The public privacy flow currently ends in email; the actual
+                    erasure endpoint is an administrator action.
+                  </p>
+                </div>
+                <div class="sequence">
+                  admin API → Stripe cancel → child-first D1 batch → booth KV
+                  delete
+                </div>
+              </div>
+              <ol class="flow">
+                <li>
+                  <span class="kind">Admin route</span
+                  ><strong><code>delete-user.POST()</code></strong
+                  ><span
+                    >Timing-safe Bearer secret check, email normalization, and
+                    user lookup.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/admin/delete-user.ts#L10"
+                    >admin/delete-user.ts:10</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Shared service</span
+                  ><strong><code>deleteUser()</code></strong
+                  ><span
+                    >Loads page ids, slugs, logo keys, email, and every
+                    subscription id before local erasure.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/gdpr.ts#L27"
+                    >src/lib/gdpr.ts:27</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">R2 + KV cleanup</span
+                  ><strong>Delete uploaded logos first</strong
+                  ><span
+                    >Booth and one-shot logo objects go while the rows that name
+                    them still exist; a storage failure aborts with nothing
+                    erased.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/gdpr.ts#L34"
+                    >src/lib/gdpr.ts:34</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Stripe SDK</span
+                  ><strong>Cancel subscriptions now</strong
+                  ><span
+                    >Failures are collected for operator follow-up; deletion
+                    continues.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/gdpr.ts#L46"
+                    >src/lib/gdpr.ts:46</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">D1 batch</span
+                  ><strong>Delete children, booths, user</strong
+                  ><span
+                    >Removes links, scans, reminders, purchases, auth tokens,
+                    pages, and identity; redacts paid-unfulfilled and one-shot
+                    purchase PII.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/gdpr.ts#L53"
+                    >src/lib/gdpr.ts:53</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">KV cleanup</span
+                  ><strong>Delete rendered booth pages</strong
+                  ><span
+                    >Existing cookies stop resolving because the D1 user row is
+                    gone. A cached page that fails to delete is returned by
+                    key.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/gdpr.ts#L73"
+                    >src/lib/gdpr.ts:73</a
+                  >
+                </li>
+              </ol>
+              <div class="notes">
+                <div class="note risk">
+                  <strong>Current deletion boundary</strong>The function does
+                  not rewrite encrypted backup history.
+                </div>
+                <div class="note">
+                  <strong>Financial retention</strong
+                  ><code>paid_unfulfilled</code> and
+                  <code>one_shot_purchases</code> rows remain, but their
+                  personal fields are removed.
+                </div>
+                <div class="note">
+                  <strong>Failure ordering</strong>Logos are deleted before
+                  any row, so a storage failure can be retried. Stripe is
+                  attempted before local IDs are erased; local deletion still
+                  completes when cancellation fails.
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="qr">
+          <div class="section-head">
+            <div>
+              <p class="section-label">07 · Subscription QR workflow</p>
+              <h2>Resolve look, prove scan, render format</h2>
+            </div>
+            <p class="section-copy">
+              The public render route accepts explicit look parameters or loads
+              the booth's saved look from D1.
+            </p>
+          </div>
+
+          <article class="workflow">
+            <div class="workflow-head">
+              <div>
+                <h3>Preview or download PNG, SVG, or PDF</h3>
+                <p>
+                  Cache lookup occurs before saved-look D1 work. A logo adds an
+                  R2 read and logo-specific decode gate.
+                </p>
+              </div>
+              <div class="sequence">
+                GET /api/qr → Cache → D1 look → R2 logo → decode → renderer
+              </div>
+            </div>
+            <ol class="flow">
+              <li>
+                <span class="kind">Route</span
+                ><strong><code>qr.GET()</code></strong
+                ><span
+                  >Validates slug, format, size, label, and config; creates
+                  target URL.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/qr.ts#L66"
+                  >src/pages/api/qr.ts:66</a
+                >
+              </li>
+              <li data-kind="storage">
+                <span class="kind">Cache API</span
+                ><strong><code>cacheMatch()</code></strong
+                ><span>Returns exact cached response before D1/KV/R2 work.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/edge-cache.ts#L35"
+                  >src/lib/edge-cache.ts:35</a
+                >
+              </li>
+              <li data-kind="storage">
+                <span class="kind">Look resolution</span
+                ><strong>D1 + optional R2</strong
+                ><span
+                  >Loads saved style/colors/logo key; fetches and validates PNG
+                  logo bytes.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/qr.ts#L130"
+                  >src/pages/api/qr.ts:130</a
+                >
+              </li>
+              <li>
+                <span class="kind">Safety gate</span
+                ><strong>Density + decode checks</strong
+                ><span
+                  >Rejects modules that are too small or a styled/logo QR that
+                  does not decode.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/qr.ts#L195"
+                  >src/pages/api/qr.ts:195</a
+                >
+              </li>
+              <li>
+                <span class="kind">Renderer</span
+                ><strong>SVG / PNG / PDF</strong
+                ><span
+                  >Calls <code>generateQrSvg()</code>,
+                  <code>renderQrPng()</code>, or
+                  <code>renderQrPdf()</code>.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/qr.ts#L239"
+                  >src/pages/api/qr.ts:239</a
+                >
+              </li>
+              <li data-kind="async">
+                <span class="kind">waitUntil</span
+                ><strong><code>cachePut()</code></strong
+                ><span
+                  >Stores the successful rendered response without holding the
+                  request open.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/edge-cache.ts#L46"
+                  >src/lib/edge-cache.ts:46</a
+                >
+              </li>
+            </ol>
+            <div class="notes">
+              <div class="note">
+                <strong>Logo parity</strong>SVG, PNG, and PDF all call
+                <code>planLogoBox()</code> and stamp/embed the validated PNG
+                logo with the same area and clear space.
+              </div>
+              <div class="note">
+                <strong>PDF safety proof</strong>The QR modules and print
+                geometry remain vector. Chromium rasterization at supported
+                sizes must decode through both jsQR and ZXing.
+              </div>
+              <div class="note warning">
+                <strong>Authorization boundary</strong>The subscription QR route
+                is public and does not require booth ownership; an unknown but
+                valid slug falls back to a plain target QR.
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section id="oneshot">
+          <div class="section-head">
+            <div>
+              <p class="section-label">08 · One-shot workflow</p>
+              <h2>Preview, pay, then bearer download</h2>
+            </div>
+            <p class="section-copy">
+              Preview and paid delivery share renderers, but paid downloads
+              re-read D1 every time so refunds remain enforceable.
+            </p>
+          </div>
+
+          <div class="workflow-grid">
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Build and purchase</h3>
+                  <p>
+                    One classic-inline helper owns logo transcoding and the
+                    displayed preview Blob lifecycle across all three editors;
+                    R2 stores the logo and checkout re-validates the complete
+                    look before charging.
+                  </p>
+                </div>
+                <div class="sequence">
+                  shared client helper → preview → logo R2 → checkout validation → Stripe
+                </div>
+              </div>
+              <ol class="flow">
+                <li>
+                  <span class="kind">Shared browser helper</span
+                  ><strong><code>LogoTranscodeScript</code></strong
+                  ><span
+                    >Fits any supported image into a PNG no larger than 1024px
+                    and retains only the Blob URL currently displayed by each
+                    hero image.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/components/LogoTranscodeScript.astro#L5"
+                    >src/components/LogoTranscodeScript.astro:5</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Browser preview</span
+                  ><strong><code>/api/oneshot/qr</code></strong
+                  ><span
+                    >Validates URL/look, caps unpaid styled size, decode-checks,
+                    and returns PNG.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/oneshot/qr.ts#L57"
+                    >src/pages/api/oneshot/qr.ts:57</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">Logo upload</span
+                  ><strong><code>oneshot/logo.POST()</code> → R2</strong
+                  ><span
+                    >Rate limits, caps 512 KiB, validates PNG, writes a pending
+                    asset key.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/oneshot/logo.ts#L16"
+                    >src/pages/api/oneshot/logo.ts:16</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Checkout route</span
+                  ><strong><code>oneshot/checkout.POST()</code></strong
+                  ><span
+                    >Re-reads logo, checks color/style, module density, and real
+                    decode.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/oneshot/checkout.ts#L23"
+                    >src/pages/api/oneshot/checkout.ts:23</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Stripe</span
+                  ><strong><code>createOneShotCheckout()</code></strong
+                  ><span
+                    >Creates hosted payment with URL and look metadata.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/stripe.ts#L74"
+                    >src/lib/stripe.ts:74</a
+                  >
+                </li>
+              </ol>
+            </article>
+
+            <article class="workflow">
+              <div class="workflow-head">
+                <div>
+                  <h3>Payment callback and delivery</h3>
+                  <p>
+                    Stripe's webhook and the browser success redirect race
+                    independently after payment.
+                  </p>
+                </div>
+                <div class="sequence">
+                  Stripe → webhook D1/email ∥ success page → paid download
+                </div>
+              </div>
+              <ol class="flow">
+                <li data-kind="external">
+                  <span class="kind">Stripe callback</span
+                  ><strong>One-shot webhook branch</strong
+                  ><span
+                    >Verifies event, validates metadata, inserts purchase
+                    idempotently.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/webhooks/stripe.ts#L38"
+                    >src/pages/api/webhooks/stripe.ts:38</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">D1 write</span
+                  ><strong><code>one_shot_purchases</code></strong
+                  ><span
+                    >Stores the paid URL and immutable look; replay skips a
+                    second email.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/webhooks/stripe.ts#L83"
+                    >src/pages/api/webhooks/stripe.ts:83</a
+                  >
+                </li>
+                <li data-kind="external">
+                  <span class="kind">Resend</span
+                  ><strong><code>sendOneShotEmail()</code></strong
+                  ><span
+                    >Generates attachments and sends the order email; attachment
+                    failure can degrade to email without files.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/email.ts#L166"
+                    >src/lib/email.ts:166</a
+                  >
+                </li>
+                <li>
+                  <span class="kind">Browser redirect</span
+                  ><strong><code>/oneshot/done</code></strong
+                  ><span
+                    >Retrieves Stripe session and displays paid links; it does
+                    not wait for the D1 webhook insert.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/oneshot/done.astro#L10"
+                    >src/pages/oneshot/done.astro:10</a
+                  >
+                </li>
+                <li data-kind="storage">
+                  <span class="kind">Paid delivery</span
+                  ><strong><code>oneshot/qr.GET()</code></strong
+                  ><span
+                    >Uses bearer session id, checks D1 purchase/refund, stored
+                    look, R2 logo, decode, then renders.</span
+                  ><a
+                    class="source"
+                    href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/pages/api/oneshot/qr.ts#L87"
+                    >src/pages/api/oneshot/qr.ts:87</a
+                  >
+                </li>
+              </ol>
+              <div class="notes">
+                <div class="note warning">
+                  <strong>Race</strong>The success page can say ready before the
+                  webhook inserts D1; a download temporarily returns 404.
+                </div>
+                <div class="note">
+                  <strong>Refund enforcement</strong>Paid downloads are not
+                  edge-cached, so each request rechecks <code>refunded</code>.
+                </div>
+                <div class="note risk">
+                  <strong>Asset lifecycle</strong>Abandoned
+                  <code>oneshot-pending/</code> logo uploads currently have no
+                  cleanup or TTL.
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="operations">
+          <div class="section-head">
+            <div>
+              <p class="section-label">09 · Operations workflows</p>
+              <h2>Jobs, telemetry, and backups</h2>
+            </div>
+            <p class="section-copy">
+              Three separate mechanisms exist: Worker cron for product jobs,
+              best-effort application events to Loki, and GitHub Actions for D1
+              backups.
+            </p>
+          </div>
+
+          <article class="workflow">
+            <div class="workflow-head">
+              <div>
+                <h3>Scheduled Worker jobs</h3>
+                <p>
+                  Cloudflare calls the Worker once per cron expression. The
+                  registry dispatches every job attached to that expression.
+                </p>
+              </div>
+              <div class="sequence">
+                worker.scheduled() → runScheduled() → runJob() → job function
+              </div>
+            </div>
+            <ol class="flow">
+              <li data-kind="external">
+                <span class="kind">Cloudflare Cron</span
+                ><strong><code>worker.scheduled()</code></strong
+                ><span
+                  >Receives a scheduled controller, Env, and execution
+                  context.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/worker.ts#L71"
+                  >src/worker.ts:71</a
+                >
+              </li>
+              <li>
+                <span class="kind">Dispatcher</span
+                ><strong><code>runScheduled()</code></strong
+                ><span
+                  >Finds the job names registered for the current cron
+                  expression.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/jobs/run.ts#L60"
+                  >src/lib/jobs/run.ts:60</a
+                >
+              </li>
+              <li>
+                <span class="kind">Wrapper</span
+                ><strong><code>runJob()</code></strong
+                ><span
+                  >Runs one function, measures duration, emits success/failure
+                  telemetry.</span
+                ><a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/jobs/run.ts#L25"
+                  >src/lib/jobs/run.ts:25</a
+                >
+              </li>
+            </ol>
+            <div class="jobs">
+              <div class="job">
+                <h3>cleanup</h3>
+                <p>
+                  D1 stale reservations → Stripe session read → delete dead
+                  rows.
+                </p>
+                <a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/jobs/cleanup.ts#L3"
+                  >jobs/cleanup.ts:3</a
+                >
+              </div>
+              <div class="job">
+                <h3>aggregate</h3>
+                <p>
+                  Group completed-day scans → upsert aggregates → purge raw
+                  scans older than 90 days.
+                </p>
+                <a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/jobs/aggregate.ts#L4"
+                  >jobs/aggregate.ts:4</a
+                >
+              </div>
+              <div class="job">
+                <h3>lifecycle</h3>
+                <p>
+                  Active expiry → read-only; after 180 days → archived + KV
+                  removal + slug tombstone.
+                </p>
+                <a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/jobs/lifecycle.ts#L4"
+                  >jobs/lifecycle.ts:4</a
+                >
+              </div>
+              <div class="job">
+                <h3>renewals</h3>
+                <p>
+                  Claim reminder rows in D1, then send renewal/lapse emails
+                  through Resend.
+                </p>
+                <a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/jobs/renewals.ts#L18"
+                  >jobs/renewals.ts:18</a
+                >
+              </div>
+              <div class="job">
+                <h3>ops-watch</h3>
+                <p>
+                  Read unresolved <code>paid_unfulfilled</code> rows and send an
+                  operator alert email.
+                </p>
+                <a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/jobs/ops-watch.ts#L9"
+                  >jobs/ops-watch.ts:9</a
+                >
+              </div>
+              <div class="job">
+                <h3>scan-report</h3>
+                <p>
+                  Count 30-day scans, claim reminder idempotency, send opted-in
+                  monthly reports.
+                </p>
+                <a
+                  class="source"
+                  href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/jobs/scan-report.ts#L14"
+                  >jobs/scan-report.ts:14</a
+                >
+              </div>
+            </div>
+          </article>
+
+          <div class="fanout">
+            <div>
+              <h3>Application telemetry</h3>
+              <p>
+                Caller → <code>emit()</code> → <code>redactPii()</code> → JSON
+                Loki push through <code>waitUntil</code>. Network errors are
+                swallowed.
+              </p>
+              <a
+                class="source"
+                href="https://github.com/4KMetrics/qr-code-generator/blob/main/src/lib/telemetry.ts#L27"
+                >src/lib/telemetry.ts:27</a
+              >
+            </div>
+            <div>
+              <h3>Platform logs</h3>
+              <p>
+                <code>wrangler.toml</code> enables unsampled Workers Logs
+                independently of the application <code>emit()</code> path.
+              </p>
+              <a
+                class="source"
+                href="https://github.com/4KMetrics/qr-code-generator/blob/main/wrangler.toml#L58"
+                >wrangler.toml:58</a
+              >
+            </div>
+            <div>
+              <h3>D1 backup</h3>
+              <p>
+                GitHub Actions → <code>wrangler d1 export</code> → age
+                encryption → R2 upload → SQLite integrity restore check.
+              </p>
+              <a
+                class="source"
+                href="https://github.com/4KMetrics/qr-code-generator/blob/main/.github/workflows/d1-backup.yml#L1"
+                >.github/workflows/d1-backup.yml:1</a
+              >
+            </div>
+          </div>
+
+          <div class="notes">
+            <div class="note">
+              <strong>Telemetry design today</strong>Application events go
+              directly from the Worker to Grafana Cloud Loki. There is no
+              OpenTelemetry Collector in this request path.
+            </div>
+            <div class="note warning">
+              <strong>Best effort</strong><code>emit()</code> never fails the
+              product request and does not retry or buffer after
+              <code>fetch()</code> failure.
+            </div>
+            <div class="note risk">
+              <strong>Restore-drill gap</strong>The monthly job checks the
+              latest encrypted object exists, then restores a fresh export—not
+              the stored encrypted backup itself.
+            </div>
+          </div>
+        </section>
+
+        <section id="structure">
+          <div class="section-head">
+            <div>
+              <p class="section-label">10 · Code structure assessment</p>
+              <h2>SOLID is mixed, not absent</h2>
+            </div>
+            <p class="section-copy">
+              The useful question is where change is centralized and where
+              infrastructure concerns leak into route handlers.
+            </p>
+          </div>
+
+          <div class="assessment">
+            <article>
+              <h3>Strong shared seams</h3>
+              <ul>
+                <li>
+                  <code>validateLinkBlocks()</code> owns public link rules.
+                </li>
+                <li>
+                  <code>validateQrLook()</code> owns look and decode safety.
+                </li>
+                <li>
+                  <code>provisionFromCheckout()</code> is shared by webhook and
+                  return.
+                </li>
+                <li>
+                  <code>selectUserPageId()</code> centralizes booth ownership.
+                </li>
+                <li>
+                  QR renderers share matrix, raster, and logo planning helpers.
+                </li>
+              </ul>
+            </article>
+            <article>
+              <h3>Mixed responsibility</h3>
+              <ul>
+                <li>
+                  Many route handlers authenticate, validate, query, mutate,
+                  call vendors, and shape HTTP responses.
+                </li>
+                <li>
+                  Some failure policy is local to each route rather than shared.
+                </li>
+                <li>
+                  Cache invalidation differs between booth HTML and QR renders.
+                </li>
+                <li>
+                  Webhook branches combine dispatch, persistence, email, and
+                  telemetry.
+                </li>
+              </ul>
+            </article>
+            <article>
+              <h3>Concrete coupling</h3>
+              <ul>
+                <li>
+                  Shared functions receive the concrete Cloudflare
+                  <code>Env</code>.
+                </li>
+                <li>
+                  D1, KV, R2, global <code>fetch</code>, and Stripe are called
+                  directly.
+                </li>
+                <li>
+                  There are no ports/adapters interfaces between domain logic
+                  and infrastructure.
+                </li>
+                <li>
+                  This keeps the code small, but makes isolated substitution and
+                  some unit tests harder.
+                </li>
+              </ul>
+            </article>
+          </div>
+
+          <div style="overflow-x: auto; margin-top: 28px">
+            <table class="function-table">
+              <thead>
+                <tr>
+                  <th>Shared chokepoint</th>
+                  <th>Used by</th>
+                  <th>What it centralizes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>resolveSession()</code></td>
+                  <td>Dashboard and authenticated APIs</td>
+                  <td>Cookie signature, expiry, user, and epoch checks</td>
+                </tr>
+                <tr>
+                  <td><code>selectUserPageId()</code></td>
+                  <td>Links, theme/look, billing, cancellation</td>
+                  <td>Multi-booth ownership and fallback selection</td>
+                </tr>
+                <tr>
+                  <td><code>provisionFromCheckout()</code></td>
+                  <td>Stripe webhook and checkout return</td>
+                  <td>
+                    Purchase replay, user/booth creation, link persistence, KV
+                    render
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>validateLinkBlocks()</code></td>
+                  <td>Publish, edits, preview, public validation</td>
+                  <td>
+                    Trust-boundary normalization and payment/contact rules
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>validateQrLook()</code></td>
+                  <td>Saved subscription look</td>
+                  <td>Color/logo validation, density, and live decode proof</td>
+                </tr>
+                <tr>
+                  <td><code>LogoTranscodeScript</code></td>
+                  <td><code>/oneshot</code>, <code>/new</code>, and <code>/app</code></td>
+                  <td>
+                    Browser image-to-PNG fitting and displayed hero Blob URL
+                    ownership for the three look editors
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <code>generateQrSvg()</code> / <code>renderQrPng()</code> /
+                    <code>renderQrPdf()</code>
+                  </td>
+                  <td>Subscription, one-shot, and email attachments</td>
+                  <td>
+                    Format-specific output with shared style/logo precedence;
+                    PDF keeps QR geometry vector and embeds only the logo
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>emit()</code></td>
+                  <td>Routes, jobs, webhook, scan errors</td>
+                  <td>PII redaction and Grafana Loki transport</td>
+                </tr>
+                <tr>
+                  <td><code>deleteUser()</code></td>
+                  <td>Admin GDPR route</td>
+                  <td>
+                    Stripe cancellation, child-first D1 deletion, booth KV
+                    removal
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <strong>Maintenance rule:</strong> this is the living architecture
+        reference. Any PR that changes an entry point, function-call sequence,
+        storage owner, provider boundary, cron dispatch, telemetry path, or
+        backup path must update this map in the same PR and advance the verified
+        commit. The current audit describes code at <code>44d4f22</code>. Red
+        and amber notes are observed implementation properties, not a proposed
+        redesign. Source links open the exact file and line on GitHub.
+      </footer>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+# StallCode
+
+> StallCode gives market-stall vendors one printable QR code that links to a page they update from their phone — $4.99/month, or $2.99 once for a static code that never expires.
+
+StallCode is a QR-code and link-page tool made specifically for US market-stall, craft-fair, and farmers-market vendors. You print one QR code for your booth; it points to a page holding your payments, socials, and email signup, and you can change what's on that page anytime without reprinting the code. Operated by 4KM LLC.
+
+## Pricing
+
+- **Booth subscription:** $4.99/month or $50/year. A hosted page at stallco.de/<your-name> plus an editable (dynamic) QR code you can print once and re-point anytime. Cancel anytime.
+- **One-time static QR:** $2.99 once. A static QR that encodes your link directly — it never expires and needs no account, but it cannot be edited later. Includes print-ready PNG, SVG, and PDF.
+
+## Who it's for
+
+Vendors who sell at physical tables — craft fairs, farmers markets, pop-ups, food stands — and want one scannable code for payments, Instagram/TikTok, an email signup, and their shop, that they can update between markets from a phone.
+
+## Key pages
+
+- [Home](https://stallco.de/): what StallCode is and the booth builder.
+- [Build a booth page](https://stallco.de/new): the $4.99/month editable-QR flow.
+- [One-time $2.99 QR](https://stallco.de/oneshot): the static, never-expires code.
+- [Guides](https://stallco.de/guides): honest guides for vendors.
+- [QR code for a craft-fair booth](https://stallco.de/guides/qr-code-for-craft-fair-booth): what to link and how to print it.
+- [Update a QR code without reprinting](https://stallco.de/guides/update-qr-code-without-reprinting): how dynamic QR codes work.
+- [Free QR code that doesn't expire](https://stallco.de/guides/free-qr-code-that-doesnt-expire): why "free" codes stop working.
+- [Cheap dynamic QR code, no subscription](https://stallco.de/guides/cheap-dynamic-qr-code-no-subscription): honest price comparison.
+
+## Notes
+
+- The QR code encodes a page URL, not the page's contents, which is why a printed booth code can be re-pointed without reprinting.
+- Contact: contact@stallco.de

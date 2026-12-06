@@ -1,0 +1,164 @@
+---
+export const prerender = true;
+import Layout from "../../layouts/Layout.astro";
+
+const updated = "July 6, 2026";
+
+const steps = [
+  "Make a dynamic QR code once, and print it. The code points to a short link you control, not to your destination directly.",
+  "When your link changes, open your dashboard from your phone — no special app needed.",
+  "Paste the new destination (or edit your page) and save.",
+  "Every copy of the printed code now points to the new link. Nothing to reprint, re-laminate, or re-hand-out.",
+];
+
+const faq = [
+  {
+    q: "Can you change where a QR code points after printing it?",
+    a: "Only if it's a dynamic QR code. A dynamic code points to a redirect you control, so you can change the destination anytime and every printed copy follows. A static QR code has the link baked into the pattern and cannot be changed without generating and reprinting a new code.",
+  },
+  {
+    q: "How do I know if my QR code is dynamic or static?",
+    a: "If you can log into an account and edit where the code goes, it's dynamic. If you only ever downloaded an image and there's no dashboard behind it, it's static and the destination is fixed. Static codes are usually free; dynamic codes usually involve a subscription because someone has to keep the redirect running.",
+  },
+  {
+    q: "Why do dynamic QR codes cost money every month?",
+    a: "Because a dynamic code depends on a live redirect. If the server that answers the scan ever goes away, the printed code goes dead — so the ongoing cost is really the cost of keeping your code alive. That's why it's a subscription rather than a one-time fee.",
+  },
+  {
+    q: "What happens to my QR code if I stop paying?",
+    a: "With StallCode, your page freezes — visitors still see the last version, you just can't edit it — and it's kept for six months so re-subscribing next season restores the same page and the same QR code. Many enterprise tools instead deactivate the redirect entirely, which breaks every printed copy.",
+  },
+];
+
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
+const howToLd = {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  name: "How to update a QR code without reprinting",
+  totalTime: "PT2M",
+  step: steps.map((text, i) => ({
+    "@type": "HowToStep",
+    position: i + 1,
+    text,
+  })),
+};
+---
+
+<Layout
+  title="How to Update a QR Code Without Reprinting | StallCode"
+  description="You need a dynamic QR code — the printed code stays the same, you change where it points. Here's how, and how to do it for $4.99/mo with the page included."
+>
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
+  <script type="application/ld+json" set:html={JSON.stringify(howToLd)} />
+
+  <article class="guide">
+    <h1>How to update a QR code without reprinting</h1>
+    <p class="guide-meta">Last updated: {updated} · A StallCode guide</p>
+
+    <p class="lead">
+      To change where a QR code goes without reprinting it, you need a <strong>dynamic QR code</strong>: the
+      printed pattern stays the same and points at a short link you control, so you edit the destination anytime
+      and every copy you've already printed updates instantly.
+    </p>
+
+    <p>
+      This is the single most common QR frustration for vendors — you laminate a sign, then your menu, price,
+      or link changes and the code is stuck. The good news is the fix is simple and the printed code never has
+      to change. Here's why, and the honest cost.
+    </p>
+
+    <h2>Why you can't edit a normal (static) QR code</h2>
+    <p>
+      A static QR code stores your link <em>inside</em> the black-and-white pattern. That's what makes it free
+      and permanent — but it also means the link is set in stone. Change the destination and you have to
+      generate a brand-new code and reprint everything. There is no way around it with a static code.
+    </p>
+
+    <h2>The fix: a dynamic QR code</h2>
+    <p>
+      A dynamic code encodes a short redirect URL that you own, not your destination. The scan hits that
+      redirect first, then bounces to wherever you've set it to go. Because the printed pattern only ever holds
+      the redirect, you can point it anywhere, as many times as you like, and the ink never changes.
+    </p>
+
+    <h2>How to update it, step by step</h2>
+    <ol>
+      {steps.map((s) => <li>{s}</li>)}
+    </ol>
+
+    <h2>What it costs — and the catch nobody mentions</h2>
+    <p>
+      A dynamic code needs a live redirect, so it's always a subscription somewhere. The catch is that the big
+      names charge a lot for what is essentially a redirect, and most bill annually. Honest current pricing:
+    </p>
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr><th>Tool</th><th>Cheapest dynamic QR plan</th><th>Includes a hosted page?</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="is-us">StallCode</td>
+            <td class="is-us">$4.99/mo (or $50/yr)</td>
+            <td class="is-us">Yes — the page is the point</td>
+          </tr>
+          <tr>
+            <td>Bitly</td>
+            <td><a href="https://bitly.com/pages/pricing" rel="nofollow">Core $10/mo, billed annually</a> (free tier: 2/mo)</td>
+            <td>No — redirect + short link</td>
+          </tr>
+          <tr>
+            <td>Uniqode (ex-Beaconstac)</td>
+            <td><a href="https://www.uniqode.com/pricing" rel="nofollow">from $5/mo, annual billing only</a></td>
+            <td>Landing pages on higher tiers</td>
+          </tr>
+          <tr>
+            <td>QR Code Generator</td>
+            <td>Paid after a 14-day trial</td>
+            <td>Landing pages on paid tiers</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Prices verified July 2026 from each provider's own pricing page; check the links for current numbers.
+      StallCode's difference is that the $4.99 isn't just for the redirect — it includes the page the code
+      points to, so your payments, socials, and email signup live somewhere you can edit from your phone
+      between customers.
+    </p>
+
+    <div class="cta-box glass-panel">
+      <h3>Print once, change anytime</h3>
+      <p>Build a booth page, print its QR, and update where it points from your phone — the laminated code never changes. $4.99/month, cancel anytime.</p>
+      <a href="/new" class="btn btn-primary">Build my booth page →</a>
+    </div>
+
+    <section class="guide-faq">
+      <h2>Common questions</h2>
+      {faq.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </section>
+
+    <nav class="related-guides">
+      <h2>Related guides</h2>
+      <ul>
+        <li><a href="/guides/cheap-dynamic-qr-code-no-subscription">Cheap dynamic QR code without a subscription: honest pricing</a></li>
+        <li><a href="/guides/free-qr-code-that-doesnt-expire">Free QR code that doesn't expire: the honest answer</a></li>
+        <li><a href="/guides/qr-code-menu-for-food-stand">QR code menu for a food stand or food truck</a></li>
+      </ul>
+    </nav>
+  </article>
+</Layout>
