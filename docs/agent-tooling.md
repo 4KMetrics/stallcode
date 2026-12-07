@@ -1,7 +1,7 @@
 # StallCode — agent context
 
 StallCode sells market-stall vendors a hosted link page at `stallco.de/<slug>` +
-printable QR ($4.99/mo, $50/yr) and one-shot static QRs ($2.99). Operator:
+printable QR, and one-shot static QRs. Operator:
 **4KM LLC** (Colorado). Canonical app/dashboard/builder/booth origin:
 `stallco.de`. This file is the context that coding agents (and humans) read
 first when working in this repo.
@@ -11,9 +11,8 @@ first when working in this repo.
 One Cloudflare Worker (`stallcode`): Astro 7 + `@astrojs/cloudflare`, custom
 entry `src/worker.ts` (Astro fetch + native cron `scheduled()`). D1 = source of
 truth, KV = booth-page cache, R2 = encrypted backups. Stripe subscriptions +
-one-time. Resend email. Telemetry: `emit()` → Grafana Loki (curated, PII-redacted
-at the chokepoint). Workers Logs are off (2026-12-06, cost); use `wrangler tail`
-for live output.
+one-time. Resend email. Telemetry: Workers Logs (raw) + `emit()` → Grafana Loki
+(curated, PII-redacted at the chokepoint).
 
 Living architecture reference:
 [`docs/audits/code-system-workflow-diagram/index.html`](audits/code-system-workflow-diagram/index.html).

@@ -45,20 +45,16 @@ binding = "ASSETS"
 directory = "./dist/client"
 run_worker_first = true
 
-# Workers Logs are OFF (owner decision 2026-12-06: no stored logs, to keep
-# Cloudflare observability billing at zero). Nothing is persisted in the
-# dashboard. What remains: emit() → Grafana Loki for curated money-path events,
-# and `wrangler tail` for live output while debugging. `enabled` is shorthand
-# for logs.enabled; both are set so a dashboard toggle cannot leave it ambiguous.
+# Workers Logs — dashboard-visible invocation logs + uncaught exceptions, no
+# secrets needed. This is the raw-truth layer next to emit() → Grafana Loki
+# (curated money-path events). Unsampled: traffic is tiny.
+# Cost (Cloudflare Observability pricing, in force since 2026-12-01): Workers
+# Free includes 0.5 GB/day; past that, new events are dropped until 00:00 UTC,
+# never billed. Workers Paid bills past 50 GB/cycle ($0.25/GB) — on Paid,
+# revisit the sampling rate.
 [observability]
-enabled = false
-
-[observability.logs]
-enabled = false
-invocation_logs = false
-
-[observability.traces]
-enabled = false
+enabled = true
+head_sampling_rate = 1
 
 # R2 binding (QR_ASSETS): asset storage IS built now (plan-feat-look-step.md Task 4)
 # — vendor-uploaded one-shot logo PNGs, quarantined under oneshot-pending/<uuid>.png
