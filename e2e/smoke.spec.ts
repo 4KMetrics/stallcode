@@ -426,6 +426,20 @@ test("desktop phone preview keeps the Stripe Card action on one line", async ({
   })).toBe(0);
 });
 
+for (const path of ["/", "/new", "/oneshot", "/app"]) {
+  test(`${path} never displays an element marked hidden`, async ({ page }) => {
+    // A class that sets `display` outranks the browser's own [hidden] rule, so a
+    // `hidden` attribute silently stops hiding (the /oneshot placeholder sat next
+    // to the QR for months). Layout.astro's global [hidden] rule is the guard.
+    await page.goto(path);
+    const displayed = await page.evaluate(() =>
+      [...document.querySelectorAll("[hidden]")]
+        .filter((element) => getComputedStyle(element).display !== "none")
+        .map((element) => element.id || element.className));
+    expect(displayed).toEqual([]);
+  });
+}
+
 test("/example renders the sample booth with no dead example.com links", async ({
   page,
 }) => {
