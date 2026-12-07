@@ -77,6 +77,22 @@ test("entering a link does not trigger theme harvesting or override Ink", async 
   expect(harvests).toBe(0);
 });
 
+test("the QR replaces the placeholder and stays inside its paper tile", async ({ page }) => {
+  await page.goto("/oneshot");
+  await expect(page.locator("#qrplaceholder")).toBeVisible();
+  await page.locator("#url").fill("https://example.com");
+  await expect(page.locator("#hero-img")).toHaveAttribute("src", /^blob:/, { timeout: 5000 });
+
+  await expect(page.locator("#qrplaceholder")).toBeHidden();
+  const tile = (await page.locator(".qr-wrapper").boundingBox())!;
+  const qr = (await page.locator("#hero-img").boundingBox())!;
+  expect(qr.x).toBeGreaterThanOrEqual(tile.x);
+  expect(qr.x + qr.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
+
+  await page.locator("#url").clear();
+  await expect(page.locator("#qrplaceholder")).toBeVisible();
+});
+
 test("selecting an Ink swatch swaps the hero and keeps Ink active", async ({ page }) => {
   await recordBlobUrls(page);
   await page.goto("/oneshot");

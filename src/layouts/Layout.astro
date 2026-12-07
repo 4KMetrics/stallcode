@@ -76,6 +76,9 @@ const canonicalUrl = new URL(Astro.url.pathname, appUrl).href;
       <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={`{"token": "${cfAnalyticsToken}"}`}></script>
     )}
     <style is:global>
+      /* Any class that sets `display` outranks the browser's own [hidden] rule, so
+         a `hidden` attribute would silently stop hiding. One guard for every page. */
+      [hidden] { display: none !important; }
       /* Cascadia brand system (docs/brand.md) — both palettes come from the founder's
          own VSCode/iTerm themes. Dark is the default; light redefines the SAME tokens
          under prefers-color-scheme. Components must style through tokens only. */

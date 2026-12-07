@@ -20,9 +20,8 @@ auth, APIs, and vendor booth pages.
   rendered booth pages. **R2** stores vendor-uploaded logos.
 - **Stripe** for subscriptions and one-time payments, verified by signed webhooks.
 - **Resend** for transactional email (sign-in codes, claim links, lifecycle mail).
-- **Telemetry**: curated events pushed to Grafana Loki with email addresses
-  redacted before they leave the Worker. Stored Workers Logs are switched off
-  in `wrangler.toml`; `wrangler tail` shows live output.
+- **Telemetry**: Workers Logs for raw truth, plus curated events pushed to
+  Grafana Loki with email addresses redacted before they leave the Worker.
 - Booth pages ship with `script-src 'none'`: no client JavaScript at all.
 
 The living architecture map, with entry points, call sequences, storage
